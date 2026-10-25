@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  analyzeAiVisibilityInputSchema,
+  analyzeBrandVisibilityInputSchema,
   compareAiPromptsInputSchema,
 } from "../src/research-workspace-schemas.js";
 import { publicId } from "./fixtures.js";
@@ -19,6 +19,7 @@ import {
   keywordBulkInputSchema,
   keywordScheduleInput,
   listRankedKeywordSuggestionsInputSchema,
+  listSearchPerformanceQueryStatsInputSchema,
   listSignalsInputSchema,
   listTrafficSnapshotsInputSchema,
   loadDomainOverviewHistoryInputSchema,
@@ -263,9 +264,16 @@ describe("tool input schemas", () => {
         project_id: publicId("prj"),
       }),
     ).toMatchObject({ estimate_only: true, max_cost_cents: 4 });
-    expect(() =>
+    expect(
       researchKeywordsInputSchema.parse({
         max_cost_cents: 0,
+        project_id: publicId("prj"),
+        seed: "seo",
+      }),
+    ).toMatchObject({ max_cost_cents: 0 });
+    expect(() =>
+      researchKeywordsInputSchema.parse({
+        max_cost_cents: -1,
         project_id: publicId("prj"),
         seed: "seo",
       }),
@@ -324,9 +332,16 @@ describe("tool input schemas", () => {
         target_scope: "domain",
       }),
     ).toThrow();
-    expect(() =>
+    expect(
       analyzeBacklinksInputSchema.parse({
         max_cost_cents: 0,
+        project_id: publicId("prj"),
+        target: "example.com",
+      }),
+    ).toMatchObject({ max_cost_cents: 0 });
+    expect(() =>
+      analyzeBacklinksInputSchema.parse({
+        max_cost_cents: -1,
         project_id: publicId("prj"),
         target: "example.com",
       }),
@@ -384,6 +399,26 @@ describe("tool input schemas", () => {
     ).toThrow();
   });
 
+  it("accepts a zero max cost and estimate_only on load-more and rejects a negative cost", () => {
+    expect(
+      loadMoreBacklinkRowsInputSchema.parse({
+        estimate_only: true,
+        max_cost_cents: 0,
+        project_id: publicId("prj"),
+        snapshot_ref: "opaque-reference",
+        target: "example.com",
+      }),
+    ).toMatchObject({ estimate_only: true, max_cost_cents: 0 });
+    expect(() =>
+      loadMoreBacklinkRowsInputSchema.parse({
+        max_cost_cents: -1,
+        project_id: publicId("prj"),
+        snapshot_ref: "opaque-reference",
+        target: "example.com",
+      }),
+    ).toThrow();
+  });
+
   it("requires a nonempty bounded snapshot_ref without modifying its opaque value", () => {
     const input = { project_id: publicId("prj"), target: "example.com" };
     for (const snapshot_ref of [undefined, "", "x".repeat(32769)]) {
@@ -403,7 +438,7 @@ describe("tool input schemas", () => {
     const longest = `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(49)}.example.com`;
     expect(longest.length).toBe(253);
     for (const schemaInput of [
-      { schema: analyzeAiVisibilityInputSchema, extra: { target_type: "brand" } },
+      { schema: analyzeBrandVisibilityInputSchema, extra: { target_type: "brand" } },
       { schema: compareAiPromptsInputSchema, extra: { prompt: "Compare example tools" } },
     ]) {
       for (const domain of ["example.com", "www.example.org", "a-b.example.com", longest]) {
@@ -433,12 +468,12 @@ describe("tool input schemas", () => {
     for (const target_type of [undefined, "domain"]) {
       for (const domain of [host63, `www.${host63}`]) {
         expect(
-          analyzeAiVisibilityInputSchema.safeParse({ ...input, target_type, domain }).success,
+          analyzeBrandVisibilityInputSchema.safeParse({ ...input, target_type, domain }).success,
         ).toBe(true);
       }
       for (const domain of [`a${host63}`, `www.a${host63}`, `api.${host63}`]) {
         expect(
-          analyzeAiVisibilityInputSchema.safeParse({ ...input, target_type, domain }).success,
+          analyzeBrandVisibilityInputSchema.safeParse({ ...input, target_type, domain }).success,
         ).toBe(false);
       }
     }
@@ -803,6 +838,68 @@ describe("tool input schemas", () => {
     ).toThrow();
     expect(() => providerCredentialsInputSchema.parse({ endpoint: "ftp://example.com" })).toThrow(
       "endpoint must use http or https.",
+    );
+  });
+});
+
+describe("search-performance query stats input", () => {
+  const required = {
+    end_date: "2026-06-30",
+    project_id: publicId("prj"),
+    start_date: "2026-06-01",
+  };
+
+  it("accepts all filters, grouping dimensions, and paging", () => {
+    const input = {
+      ...required,
+      clicks_min: 0,
+      connection_id: publicId("conn"),
+      country: "USA",
+      device: "mobile",
+      dimensions: ["query", "page", "country", "device"],
+      impressions_min: 10,
+      limit: 1000,
+      offset: 0,
+      page_path: "/pricing",
+      page_path_match: "prefix",
+      position_max: 3.5,
+      query: "rank tracker",
+      query_match: "contains",
+    };
+    expect(listSearchPerformanceQueryStatsInputSchema.parse(input)).toEqual(input);
+    expect(listSearchPerformanceQueryStatsInputSchema.parse(required)).toEqual(required);
+  });
+
+  it.each([
+    { dimensions: ["page", "country", "device"] },
+    { dimensions: [] },
+    { dimensions: ["query", "date"] },
+    { dimensions: "query,country" },
+    { country: "us" },
+    { country: "123" },
+    { country: "usaa" },
+    { device: "watch" },
+    { offset: -1 },
+    { offset: 0.5 },
+    { clicks_min: -1 },
+    { clicks_min: 0.5 },
+    { impressions_min: -1 },
+    { impressions_min: 0.5 },
+    { position_max: -0.1 },
+    { page_path: " " },
+    { page_path: "x".repeat(2049) },
+    { page_path_match: "equals" },
+    { query_match: "prefix" },
+    { unknown_filter: true },
+  ])("rejects invalid filters: %j", (filters) => {
+    expect(
+      listSearchPerformanceQueryStatsInputSchema.safeParse({ ...required, ...filters }).success,
+    ).toBe(false);
+  });
+
+  it.each(["desktop", "mobile", "tablet"])("accepts device %s", (device) => {
+    expect(listSearchPerformanceQueryStatsInputSchema.parse({ ...required, device }).device).toBe(
+      device,
     );
   });
 });

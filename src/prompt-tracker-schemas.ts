@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import { aiTrackingSuggestionSchemas } from "./ai-tracking-suggestion-schemas.js";
+import { promptResearchSuggestionSchemas } from "./prompt-research-suggestion-schemas.js";
 import { publicIdInput } from "./schemas.js";
 
 const trackingIdPrefixes = ["ait", "aip", "ais", "air", "asg"] as const;
@@ -115,7 +115,7 @@ const generationReference = z
 const providerDatasetReference = z
   .strictObject({
     report_id: publicIdInput("agr").describe(
-      "Trusted project AI visibility dataset report public ID.",
+      "Trusted project Brand Visibility dataset report public ID.",
     ),
     row_index: z
       .number()
@@ -201,52 +201,52 @@ const suggestion = z
       issue("Evidence claims require a trusted provenance reference.");
   });
 const scope = { project_id: project };
-export const aiTrackingSchemas = {
-  listAiTrackingTopics: z.strictObject({ ...scope, ...page }),
-  createAiTrackingTopic: z.strictObject({ ...scope, ...topicFields }),
-  updateAiTrackingTopic: z.strictObject({
+export const promptTrackerSchemas = {
+  listPromptTrackerTopics: z.strictObject({ ...scope, ...page }),
+  createPromptTrackerTopic: z.strictObject({ ...scope, ...topicFields }),
+  updatePromptTrackerTopic: z.strictObject({
     ...scope,
     topic_id: topic,
     ...z.strictObject(topicFields).partial().shape,
   }),
-  archiveAiTrackingTopic: z.strictObject({ ...scope, topic_id: topic }),
-  listAiTrackingPrompts: z.strictObject({ ...scope, ...page }),
-  createAiTrackingPrompt: z.strictObject({ ...scope, ...promptFields }),
-  updateAiTrackingPrompt: z.strictObject({
+  archivePromptTrackerTopic: z.strictObject({ ...scope, topic_id: topic }),
+  listPromptTrackerPrompts: z.strictObject({ ...scope, ...page }),
+  createPromptTrackerPrompt: z.strictObject({ ...scope, ...promptFields }),
+  updatePromptTrackerPrompt: z.strictObject({
     ...scope,
     prompt_id: prompt,
     ...z.strictObject(promptFields).partial().shape,
   }),
-  archiveAiTrackingPrompt: z.strictObject({ ...scope, prompt_id: prompt }),
-  listAiTrackingSchedules: z.strictObject({ ...scope, ...page }),
-  createAiTrackingSchedule: z.strictObject({
+  archivePromptTrackerPrompt: z.strictObject({ ...scope, prompt_id: prompt }),
+  listPromptTrackerSchedules: z.strictObject({ ...scope, ...page }),
+  createPromptTrackerSchedule: z.strictObject({
     ...scope,
     ...scheduleFields,
     enabled: scheduleFields.enabled
       .default(false)
       .describe("Schedules default to disabled; no paid baseline or missed-run catch-up."),
   }),
-  updateAiTrackingSchedule: z.strictObject({
+  updatePromptTrackerSchedule: z.strictObject({
     ...scope,
     schedule_id: schedule,
     ...z.strictObject(scheduleFields).partial().shape,
   }),
-  archiveAiTrackingSchedule: z.strictObject({ ...scope, schedule_id: schedule }),
-  previewAiTrackingRun: z.strictObject({ ...scope, ...preview }),
-  createAiTrackingRun: z.strictObject({ ...scope, ...plan, idempotency_key: key }),
-  listAiTrackingRuns: z.strictObject({ ...scope, ...page }),
-  getAiTrackingRun: z.strictObject({ ...scope, run_id: run }),
-  listAiTrackingSamples: z.strictObject({ ...scope, run_id: run, ...page }),
-  cancelAiTrackingRun: z.strictObject({ ...scope, run_id: run }),
-  retryAiTrackingRun: z.strictObject({ ...scope, run_id: run, ...plan, idempotency_key: key }),
-  getAiTrackingHistory: z.strictObject({ ...scope, ...page }),
-  getAiTrackingTrends: z.strictObject({
+  archivePromptTrackerSchedule: z.strictObject({ ...scope, schedule_id: schedule }),
+  previewPromptTrackerRun: z.strictObject({ ...scope, ...preview }),
+  createPromptTrackerRun: z.strictObject({ ...scope, ...plan, idempotency_key: key }),
+  listPromptTrackerRuns: z.strictObject({ ...scope, ...page }),
+  getPromptTrackerRun: z.strictObject({ ...scope, run_id: run }),
+  listPromptTrackerSamples: z.strictObject({ ...scope, run_id: run, ...page }),
+  cancelPromptTrackerRun: z.strictObject({ ...scope, run_id: run }),
+  retryPromptTrackerRun: z.strictObject({ ...scope, run_id: run, ...plan, idempotency_key: key }),
+  getPromptTrackerHistory: z.strictObject({ ...scope, ...page }),
+  getPromptTrackerTrends: z.strictObject({
     ...scope,
     run_id: run,
     previous_run_id: run.optional(),
     ...page,
   }),
-  exportAiTrackingEvidence: z.strictObject({
+  exportPromptTrackerEvidence: z.strictObject({
     ...scope,
     run_id: run,
     ...page,
@@ -255,8 +255,8 @@ export const aiTrackingSchemas = {
       .default("json")
       .describe("JSON evidence with cursor metadata, or one CSV evidence page."),
   }),
-  suggestAiTrackingPrompts: z.strictObject(scope),
-  acceptAiTrackingSuggestions: z.strictObject({
+  suggestPromptResearchPrompts: z.strictObject(scope),
+  acceptPromptResearchSuggestions: z.strictObject({
     ...scope,
     drafts: z
       .array(suggestion)
@@ -264,5 +264,5 @@ export const aiTrackingSchemas = {
       .max(20)
       .describe("Drafts explicitly accepted for saving; this starts no provider work."),
   }),
-  ...aiTrackingSuggestionSchemas,
+  ...promptResearchSuggestionSchemas,
 };

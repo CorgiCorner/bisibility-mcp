@@ -53,13 +53,15 @@ import type {
 } from "@bisibility/sdk";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type * as z from "zod/v4";
-import { registerAiTrackingTools } from "./ai-tracking-tools.js";
 import { registerLocalMonitorTools } from "./local-monitor-tools.js";
+import { registerPageIndexingTools } from "./page-indexing-tools.js";
+import { registerPromptTrackerTools } from "./prompt-tracker-tools.js";
 import { registerRankCheckRunTools } from "./rank-check-run-tools.js";
+import { registerSearchIndexTools } from "./search-index-tools.js";
 
 import { BISIBILITY_MCP_TOOLSETS, type BisibilityMcpToolset } from "./config.js";
 import {
-  analyzeAiVisibilityInputSchema,
+  analyzeBrandVisibilityInputSchema,
   compareAiPromptsInputSchema,
   createAgentReportInputSchema,
   getAgentReportInputSchema,
@@ -170,39 +172,46 @@ import {
 
 export type BisibilityToolClient = Pick<
   BisibilityClient,
+  | "listSearchIndexSitemaps"
+  | "getSearchIndexSitemap"
+  | "inspectSearchIndexUrls"
+  | "getPageIndexingReport"
+  | "listPageIndexingUrls"
+  | "getPageIndexingSettings"
+  | "updatePageIndexingSettings"
   | "getAiResearchCatalog"
-  | "listAiTrackingTopics"
-  | "aiTrackingSuggestionsPreview"
-  | "aiTrackingSuggestionsGenerate"
-  | "createAiTrackingTopic"
-  | "updateAiTrackingTopic"
-  | "archiveAiTrackingTopic"
-  | "listAiTrackingPrompts"
-  | "createAiTrackingPrompt"
-  | "updateAiTrackingPrompt"
-  | "archiveAiTrackingPrompt"
-  | "listAiTrackingSchedules"
-  | "createAiTrackingSchedule"
-  | "updateAiTrackingSchedule"
-  | "archiveAiTrackingSchedule"
-  | "previewAiTrackingRun"
-  | "createAiTrackingRun"
-  | "listAiTrackingRuns"
-  | "getAiTrackingRun"
-  | "listAiTrackingSamples"
-  | "cancelAiTrackingRun"
-  | "retryAiTrackingRun"
-  | "getAiTrackingHistory"
-  | "getAiTrackingTrends"
-  | "exportAiTrackingEvidence"
-  | "suggestAiTrackingPrompts"
-  | "acceptAiTrackingSuggestions"
+  | "listPromptTrackerTopics"
+  | "promptResearchSuggestionsPreview"
+  | "promptResearchSuggestionsGenerate"
+  | "createPromptTrackerTopic"
+  | "updatePromptTrackerTopic"
+  | "archivePromptTrackerTopic"
+  | "listPromptTrackerPrompts"
+  | "createPromptTrackerPrompt"
+  | "updatePromptTrackerPrompt"
+  | "archivePromptTrackerPrompt"
+  | "listPromptTrackerSchedules"
+  | "createPromptTrackerSchedule"
+  | "updatePromptTrackerSchedule"
+  | "archivePromptTrackerSchedule"
+  | "previewPromptTrackerRun"
+  | "createPromptTrackerRun"
+  | "listPromptTrackerRuns"
+  | "getPromptTrackerRun"
+  | "listPromptTrackerSamples"
+  | "cancelPromptTrackerRun"
+  | "retryPromptTrackerRun"
+  | "getPromptTrackerHistory"
+  | "getPromptTrackerTrends"
+  | "exportPromptTrackerEvidence"
+  | "suggestPromptResearchPrompts"
+  | "acceptPromptResearchSuggestions"
   | "getProjectContext"
   | "updateProjectContext"
   | "listAgentReports"
   | "createAgentReport"
   | "getAgentReport"
-  | "analyzeAiVisibility"
+  | "analyzeBrandVisibility"
   | "compareAiPrompts"
   | "runSiteAudit"
   | "listSiteAudits"
@@ -363,10 +372,12 @@ function implicitRequestOptions(input: {
   return { ...options, headers: { "X-Bisibility-Project": input.project_id } };
 }
 
-function omitUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(value).filter(([, item]) => item !== undefined),
-  ) as Partial<T>;
+function omitUndefined<T extends Record<string, unknown>>(
+  value: T,
+): { [K in keyof T]?: Exclude<T[K], undefined> } {
+  return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as {
+    [K in keyof T]?: Exclude<T[K], undefined>;
+  };
 }
 
 function savedKeywordsPayload(
@@ -470,6 +481,8 @@ function loadMoreBacklinkRowsOptions(
   input: ParsedToolInput<typeof loadMoreBacklinkRowsInputSchema>,
 ): LoadMoreBacklinkRowsOptions {
   return omitUndefined({
+    estimateOnly: input.estimate_only,
+    maxCostCents: input.max_cost_cents,
     includeSubdomains: input.include_subdomains,
     limit: input.limit,
     snapshotRef: input.snapshot_ref,
@@ -612,10 +625,20 @@ function listSearchPerformanceQueryStatsOptions(
   input: ParsedToolInput<typeof listSearchPerformanceQueryStatsInputSchema>,
 ): ListSearchPerformanceQueryStatsOptions {
   return omitUndefined({
+    clicksMin: input.clicks_min,
     connectionId: input.connection_id,
+    country: input.country,
+    device: input.device,
+    dimensions: input.dimensions,
     endDate: input.end_date,
+    impressionsMin: input.impressions_min,
     limit: input.limit,
+    offset: input.offset,
+    pagePath: input.page_path,
+    pagePathMatch: input.page_path_match,
+    positionMax: input.position_max,
     query: input.query,
+    queryMatch: input.query_match,
     startDate: input.start_date,
   }) as ListSearchPerformanceQueryStatsOptions;
 }
@@ -959,7 +982,7 @@ function competitorPayload(
 
 function notificationPreferencesPayload(
   input: ParsedToolInput<typeof updateNotificationPreferencesInputSchema>,
-): UpdateNotificationPreferencesInput {
+) {
   return omitUndefined({
     alert_email: input.alert_email,
     alert_in_app: input.alert_in_app,
@@ -967,11 +990,15 @@ function notificationPreferencesPayload(
     alert_webhook: input.alert_webhook,
     check_email: input.check_email,
     check_in_app: input.check_in_app,
+    check_notification_setting: input.check_notification_setting,
+    check_notification_top_n: input.check_notification_top_n,
+    check_notification_position_move: input.check_notification_position_move,
+    provider_incident_in_app: input.provider_incident_in_app,
     import_email: input.import_email,
     import_in_app: input.import_in_app,
     invite_email: input.invite_email,
     invite_in_app: input.invite_in_app,
-  }) as UpdateNotificationPreferencesInput;
+  }) satisfies UpdateNotificationPreferencesInput;
 }
 
 function migrationTokenPayload(
@@ -1080,10 +1107,13 @@ export function registerTool<TSchema extends ToolSchema>(
 }
 
 const OPEN_WORLD_TOOL_NAMES = new Set([
-  "ai_tracking_suggestions_generate",
-  "create_ai_tracking_run",
-  "retry_ai_tracking_run",
-  "analyze_ai_visibility",
+  "list_search_index_sitemaps",
+  "get_search_index_sitemap",
+  "inspect_search_index_urls",
+  "prompt_research_suggestions_generate",
+  "create_prompt_tracker_run",
+  "retry_prompt_tracker_run",
+  "analyze_brand_visibility",
   "compare_ai_prompts",
   "run_site_audit",
   "analyze_backlinks",
@@ -1433,7 +1463,7 @@ export function registerBisibilityTools(
         "Paid provider lookup on the project's own DataForSEO account, about $0.02 per " +
         "100-keyword page on a cache miss. Results are cached for 12 hours and shared with " +
         "the UI and API. already_tracked marks keywords the project tracks. Set max_cost_cents to " +
-        "have the server refuse a cache miss whose estimate is higher.",
+        "have the server refuse a cache miss whose estimate is higher. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
       inputSchema: listRankedKeywordSuggestionsInputSchema,
       title: "List ranked keyword suggestions",
     },
@@ -1457,7 +1487,7 @@ export function registerBisibilityTools(
         "from the current rate card exposed by get_provider_rates. Send one seed per " +
         "call. Results are cached for 12 hours and shared with the API and UI. " +
         "Clickstream-refined volumes double provider cost. already_tracked marks keywords the " +
-        "project tracks.",
+        "project tracks. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
       inputSchema: researchKeywordsInputSchema,
       title: "Research keywords",
     },
@@ -1496,7 +1526,7 @@ export function registerBisibilityTools(
         "This evidence is not a cached snapshot or a settled total and does not survive reload. " +
         "Successful snapshots are cached for 24 hours. Call with estimate_only first for a free dry run, then " +
         "use max_cost_cents as a best-effort request guard. Compute aggregate views from rows and " +
-        'treat them as "within fetched rows" only.',
+        'treat them as "within fetched rows" only. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.',
       inputSchema: analyzeBacklinksInputSchema,
       title: "Analyze backlinks",
     },
@@ -1525,7 +1555,7 @@ export function registerBisibilityTools(
       access: "write",
       group: "backlinks",
       description:
-        "Requires API write scope. Extends the current unexpired backlinks snapshot at the per-100-row provider rate. Requires the exact snapshot_ref from the latest successful analysis or append response; use the replacement reference returned by each append. Returns 409 snapshot_expired when no current snapshot exists. Stale, mismatched or expired references return 409 before provider work; read or analyze the current snapshot before retrying. This tool cannot extend failed current-response summary evidence.",
+        "Requires API write scope. Extends the current unexpired backlinks snapshot at the per-100-row provider rate. Requires the exact snapshot_ref from the latest successful analysis or append response; use the replacement reference returned by each append. Returns 409 snapshot_expired when no current snapshot exists. Stale, mismatched or expired references return 409 before provider work; read or analyze the current snapshot before retrying. This tool cannot extend failed current-response summary evidence. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
       inputSchema: loadMoreBacklinkRowsInputSchema,
       title: "Load more backlink rows",
     },
@@ -1605,7 +1635,12 @@ export function registerBisibilityTools(
       description:
         "Requires API write scope and an explicit max_cost_cents because a cache miss can spend " +
         "provider budget. Use zero for cache-only. Loads one ranked-keyword page for the current " +
-        "Domain Overview target; snapshot_expired means analysis must run again first.",
+        "Domain Overview target; snapshot_expired means analysis must run again first. " +
+        "Failure details preserve reason and phase (before_dispatch, provider or persistence), " +
+        "with provider_code for provider errors. Reasons include operation_access_denied, " +
+        "payment_admission, cost_limit_exceeded, payment_quote_changed, provider_connection_changed, " +
+        "usage_persistence, rate_limited, provider_error and unexpected. Legacy saved modules " +
+        "without a cause use lookup_failed.",
       inputSchema: loadDomainOverviewKeywordsInputSchema,
       publishClosedSchema: true,
       title: "Load domain overview keywords",
@@ -1626,7 +1661,12 @@ export function registerBisibilityTools(
       description:
         "Requires API write scope and an explicit max_cost_cents because a cache miss can spend " +
         "provider budget. Use zero for cache-only. Loads one relevant-page result page for the " +
-        "current Domain Overview target; snapshot_expired means analysis must run again first.",
+        "current Domain Overview target; snapshot_expired means analysis must run again first. " +
+        "Failure details preserve reason and phase (before_dispatch, provider or persistence), " +
+        "with provider_code for provider errors. Reasons include operation_access_denied, " +
+        "payment_admission, cost_limit_exceeded, payment_quote_changed, provider_connection_changed, " +
+        "usage_persistence, rate_limited, provider_error and unexpected. Legacy saved modules " +
+        "without a cause use lookup_failed.",
       inputSchema: loadDomainOverviewPagesInputSchema,
       publishClosedSchema: true,
       title: "Load domain overview pages",
@@ -1650,7 +1690,7 @@ export function registerBisibilityTools(
         "max_cost_cents as a best-effort request guard. Approximate pricing per 100 fetched " +
         "keywords comes from the current rate card exposed by get_provider_rates. " +
         "Batches contain up to 700 keywords and cache each keyword for 12 hours, shared with the " +
-        "API and UI. Clickstream-refined volumes double provider cost.",
+        "API and UI. Clickstream-refined volumes double provider cost. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
       inputSchema: getKeywordMetricsInputSchema,
       title: "Get keyword metrics",
     },
@@ -1781,7 +1821,7 @@ export function registerBisibilityTools(
         "A queued response contains an rcr_ run ID, not a check_ ID. Follow get_rank_history " +
         "for that run_id until terminal, then use its check_ ID with get_rank_check_result. " +
         "The async option only requests an early response. Set max_cost_cents to " +
-        "have the server refuse the check when its preflight estimate is higher.",
+        "have the server refuse the check when its preflight estimate is higher. 0 = cached result only; fresh checks have no cache and always refuse zero before creating work.",
       inputSchema: runRankCheckInputSchema,
       title: "Run rank check",
     },
@@ -1979,8 +2019,11 @@ export function registerBisibilityTools(
       group: "analytics",
       description:
         "Fetch live query statistics from one of the project's own connected search-performance " +
-        "accounts. Provider rate limits and reauthorization rules apply. query is an exact match " +
-        "unless query_match is contains; rows aggregate all countries and devices.",
+        "accounts. Optional country and device filters limit the rows, and dimensions group by " +
+        "query plus any of page, country, and device. Page further results with offset; " +
+        "result.next_offset is set when the result is truncated. Rows aggregate every country " +
+        "and device only when no country or device filter or dimension is requested. " +
+        "Provider rate limits and reauthorization rules apply.",
       inputSchema: listSearchPerformanceQueryStatsInputSchema,
       title: "List search-performance query stats",
     },
@@ -2436,9 +2479,12 @@ export function registerBisibilityTools(
         "credentials.login is the site domain configured in Plausible (site_id, for example " +
         "example.com) and defaults to the project domain when omitted; credentials.api_key is " +
         "the Stats API token. Self-hosted providers such as Plausible accept an optional " +
-        "credentials.endpoint base URL. Use priority for ordering (0 promotes the provider to " +
-        "primary and renumbers the rest; omitted keeps a reconnected provider's place and " +
-        "appends a new one); the deprecated primary=true alias promotes priority 0 and " +
+        "credentials.endpoint base URL. A new SERP connection starts disabled unless no other " +
+        "SERP connection is enabled, and is placed after existing SERP connections. " +
+        "Each provider has its own on/off switch; use set_provider_enabled to change it. " +
+        "For existing connections, use priority for ordering (0 promotes the provider to " +
+        "primary and renumbers the rest; omitted keeps a reconnected provider's place); " +
+        "the deprecated primary=true alias promotes priority 0 and " +
         "primary=false is a no-op.",
       inputSchema: providerConnectionInputSchema,
       title: "Connect provider",
@@ -2730,7 +2776,7 @@ export function registerBisibilityTools(
       access: "write",
       group: "notifications",
       description:
-        "Notification channel switches: turn the project's notification channels (email, Slack, webhook) on or off. Does not create or change webhook endpoints; use create_webhook or update_webhook for those.",
+        "Update notification channels and check summary settings (all, important, none). check_in_app is deprecated and ignored on writes; the response includes warnings when it is sent. Does not create or change webhook endpoints.",
       inputSchema: updateNotificationPreferencesInputSchema,
       title: "Update notification preferences",
     },
@@ -2883,19 +2929,23 @@ export function registerBisibilityTools(
 
   registerTool(
     registration,
-    "analyze_ai_visibility",
+    "analyze_brand_visibility",
     {
       access: "write",
-      group: "ai-visibility",
+      group: "brand-visibility",
       description:
-        "Inspect provider-observed ChatGPT or Google AI Overview mentions and citations. This is a limited provider dataset, not all user conversations. Requires BYOK or deployment credits, an explicit cost cap, and project write scope.",
-      inputSchema: analyzeAiVisibilityInputSchema,
+        "Inspect provider-observed ChatGPT or Google AI Overview mentions and citations. This is a limited provider dataset, not all user conversations. Requires BYOK or deployment credits, an explicit cost cap, and project write scope. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts. Extended-option misses return pricing_unavailable when pricing requires provider metadata.",
+      inputSchema: analyzeBrandVisibilityInputSchema,
       publishClosedSchema: true,
-      title: "Analyze AI visibility",
+      title: "Analyze Brand Visibility",
     },
     async (input) => {
       const { project_id, idempotency_key, ...payload } = input;
-      return client.analyzeAiVisibility(project_id, payload, requestOptions({ idempotency_key }));
+      return client.analyzeBrandVisibility(
+        project_id,
+        payload,
+        requestOptions({ idempotency_key }),
+      );
     },
   );
 
@@ -2921,7 +2971,7 @@ export function registerBisibilityTools(
       access: "write",
       group: "prompt-explorer",
       description:
-        "Run the same synthetic prompt against supported models and compare answers, brand mentions and returned citations. These tests are not observed ChatGPT/AIO visibility. Requires a guaranteed hard cap or explicit actual-cost consent with an advisory estimate limit, and project write scope.",
+        "Run the same synthetic prompt against supported models and compare answers, brand mentions and returned citations. These tests are not observed ChatGPT/AIO visibility. Requires a guaranteed hard cap or explicit actual-cost consent with an advisory estimate limit, and project write scope. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts. Extended-option misses return pricing_unavailable when pricing requires provider metadata.",
       inputSchema: compareAiPromptsInputSchema,
       publishClosedSchema: true,
       title: "Compare AI prompts",
@@ -2991,7 +3041,9 @@ export function registerBisibilityTools(
     async (input) => client.getSiteAudit(input.project_id, input.report_id),
   );
 
-  registerAiTrackingTools(registration, client);
+  registerPromptTrackerTools(registration, client);
+  registerSearchIndexTools(registration, client);
+  registerPageIndexingTools(registration, client);
 
   return sessionProfile(registered, readOnlyRegistered, registration.options);
 }

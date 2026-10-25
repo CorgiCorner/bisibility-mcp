@@ -82,11 +82,12 @@ describe("createBisibilityMcpServer", () => {
     });
 
     expect(serverInstructions(server)).toContain(
-      "Session profile: read-only: false, toolsets: [account, agent-reports, ai-visibility, ai-tracking, " +
-        "alerts, analytics, backlinks, checks, competitors, domain-overview, keywords, " +
-        "notifications, project-context, projects, prompt-explorer, providers, rank-history, " +
+      "Session profile: read-only: false, toolsets: [account, agent-reports, alerts, analytics, " +
+        "backlinks, brand-visibility, checks, competitors, domain-overview, keywords, " +
+        "notifications, page-indexing, project-context, projects, prompt-explorer, prompt-research, " +
+        "prompt-tracker, providers, rank-history, " +
         "saved-keywords, saved-views, signals, site-audits, sitemaps, system, team, tokens, " +
-        "webhooks], tools: 140.",
+        "webhooks], tools: 147.",
     );
     expect(serverInstructions(server)).not.toContain("write tools are hidden");
   });

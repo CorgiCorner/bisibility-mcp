@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aiTrackingSchemas } from "../src/ai-tracking-schemas.js";
+import { promptTrackerSchemas } from "../src/prompt-tracker-schemas.js";
 import { compareAiPromptsInputSchema } from "../src/research-workspace-schemas.js";
 import { type BisibilityToolClient, registerBisibilityTools } from "../src/tools.js";
 
@@ -30,9 +30,11 @@ function harness(readOnly = false) {
     { annotations: { readOnlyHint: boolean; openWorldHint: boolean } }
   >();
   const handlers = new Map<string, (input: unknown) => Promise<unknown>>();
-  const createAiTrackingRun = vi.fn(async () => ({ data: { id: "air_abcdefghijklmnopqrstuvwx" } }));
+  const createPromptTrackerRun = vi.fn(async () => ({
+    data: { id: "air_abcdefghijklmnopqrstuvwx" },
+  }));
   const calls = new Map<string, ReturnType<typeof vi.fn>>();
-  calls.set("createAiTrackingRun", createAiTrackingRun);
+  calls.set("createPromptTrackerRun", createPromptTrackerRun);
   const client = new Proxy(
     {},
     {
@@ -53,29 +55,29 @@ function harness(readOnly = false) {
         handlers.set(name, handler);
       },
     } as never,
-    { client, toolsets: ["ai-tracking"], readOnly },
+    { client, toolsets: ["prompt-tracker", "prompt-research"], readOnly },
   );
-  return { configs, handlers, createAiTrackingRun, calls };
+  return { configs, handlers, createPromptTrackerRun, calls };
 }
 describe("tracking MCP contract", () => {
   it("exposes 26 operations and uses read scope for spend-free preview", () => {
     const { configs } = harness();
     expect(configs.size).toBe(27); // Includes the always-visible session profile.
-    expect(configs.get("preview_ai_tracking_run")?.annotations.readOnlyHint).toBe(true);
-    expect(configs.get("create_ai_tracking_run")?.annotations.openWorldHint).toBe(true);
+    expect(configs.get("preview_prompt_tracker_run")?.annotations.readOnlyHint).toBe(true);
+    expect(configs.get("create_prompt_tracker_run")?.annotations.openWorldHint).toBe(true);
     const reads = harness(true).configs;
-    expect(reads.has("preview_ai_tracking_run")).toBe(true);
-    expect(reads.has("create_ai_tracking_run")).toBe(false);
-    expect(reads.has("accept_ai_tracking_suggestions")).toBe(false);
+    expect(reads.has("preview_prompt_tracker_run")).toBe(true);
+    expect(reads.has("create_prompt_tracker_run")).toBe(false);
+    expect(reads.has("accept_prompt_research_suggestions")).toBe(false);
   });
   it("routes paid launch through the SDK and keeps the key out of the body", async () => {
-    const { handlers, createAiTrackingRun } = harness();
-    await handlers.get("create_ai_tracking_run")?.({
+    const { handlers, createPromptTrackerRun } = harness();
+    await handlers.get("create_prompt_tracker_run")?.({
       project_id: project,
       ...plan,
       idempotency_key: "stable",
     });
-    expect(createAiTrackingRun).toHaveBeenCalledExactlyOnceWith(project, plan, {
+    expect(createPromptTrackerRun).toHaveBeenCalledExactlyOnceWith(project, plan, {
       idempotencyKey: "stable",
     });
   });
@@ -87,8 +89,11 @@ describe("tracking MCP contract", () => {
       schedule_id: "ais_abcdefghijklmnopqrstuvwx",
       run_id: "air_abcdefghijklmnopqrstuvwx",
     };
-    for (const [method, schema] of Object.entries(aiTrackingSchemas)) {
-      if (method === "aiTrackingSuggestionsPreview" || method === "aiTrackingSuggestionsGenerate")
+    for (const [method, schema] of Object.entries(promptTrackerSchemas)) {
+      if (
+        method === "promptResearchSuggestionsPreview" ||
+        method === "promptResearchSuggestionsGenerate"
+      )
         continue; // Covered by the frozen generation contract tests.
       const name = method.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
       const fixture = {
@@ -126,14 +131,14 @@ describe("tracking MCP contract", () => {
   });
   it("validates typed resource IDs, explicit consent and strict payloads", () => {
     expect(
-      aiTrackingSchemas.previewAiTrackingRun.safeParse({
+      promptTrackerSchemas.previewPromptTrackerRun.safeParse({
         project_id: project,
         prompt_ids: [prompt],
         configurations: plan.configurations,
       }).success,
     ).toBe(true);
     expect(
-      aiTrackingSchemas.createAiTrackingRun.safeParse({
+      promptTrackerSchemas.createPromptTrackerRun.safeParse({
         project_id: project,
         ...plan,
         consent: false,
@@ -141,10 +146,11 @@ describe("tracking MCP contract", () => {
       }).success,
     ).toBe(false);
     expect(
-      aiTrackingSchemas.getAiTrackingRun.safeParse({ project_id: project, run_id: prompt }).success,
+      promptTrackerSchemas.getPromptTrackerRun.safeParse({ project_id: project, run_id: prompt })
+        .success,
     ).toBe(false);
     expect(
-      aiTrackingSchemas.previewAiTrackingRun.safeParse({
+      promptTrackerSchemas.previewPromptTrackerRun.safeParse({
         project_id: project,
         prompt_ids: [prompt],
         configurations: plan.configurations,
@@ -171,5 +177,23 @@ describe("tracking MCP contract", () => {
     expect(compareAiPromptsInputSchema.safeParse({ ...input, max_cost_cents: 0 }).success).toBe(
       false,
     );
+  });
+  it("accepts engine mode only on the hard cap without models or output tokens", () => {
+    const engines = {
+      project_id: project,
+      brand: "Example",
+      domain: "example.com",
+      prompt: "Example?",
+      max_cost_cents: 60,
+      engines: ["claude", "gemini"],
+    };
+    expect(compareAiPromptsInputSchema.safeParse(engines).success).toBe(true);
+    for (const extra of [
+      { models: ["gpt-5-mini"] },
+      { max_output_tokens: 1024 },
+      { engines: ["claude", "claude"] },
+      { engines: ["google"] },
+    ])
+      expect(compareAiPromptsInputSchema.safeParse({ ...engines, ...extra }).success).toBe(false);
   });
 });

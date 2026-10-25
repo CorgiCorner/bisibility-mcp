@@ -1,14 +1,13 @@
 # Distribution
 
-This page is the public source of truth for where the bisibility MCP server is available. Statuses
-were last verified on 2026-08-14, except the Official MCP Registry, rechecked on 2026-09-09,
-and npm and the Official MCP Registry, rechecked on 2026-10-14. npm currently publishes `0.16.0`; the other channel statuses
-below retain their stated verification dates.
+Verification snapshot for the 0.19.0 release, checked on 2026-10-25. The npm and Official MCP
+Registry versions below were observed before publication; their links and the README badges show
+live versions. Other channels retain their earlier verification dates from August and September.
 
 | Channel | Status | Link | Version |
 | --- | --- | --- | --- |
-| npm | Published `0.16.0` | [@bisibility/mcp](https://www.npmjs.com/package/@bisibility/mcp) | `0.16.0` verified |
-| Official MCP Registry | Published `0.7.0`; `0.18.0` release target | [com.bisibility/mcp](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.bisibility%2Fmcp) | `0.7.0` verified, `0.18.0` target |
+| npm | Published `0.18.0` | [@bisibility/mcp](https://www.npmjs.com/package/@bisibility/mcp) | `0.18.0` verified |
+| Official MCP Registry | Published `0.17.1`; `0.19.0` release target | [com.bisibility/mcp](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.bisibility%2Fmcp) | `0.17.1` verified, `0.19.0` target |
 | GitHub MCP Registry and VS Code | Pending downstream indexing | [GitHub MCP Registry](https://github.com/mcp) | `0.5.2` upstream |
 | Glama server | Listed, schema scan pending | [Open-source server](https://glama.ai/mcp/servers/CorgiCorner/bisibility-mcp) | `0.6.3` |
 | Glama connector | Listed, unhealthy - rescan required | [Hosted connector](https://glama.ai/mcp/connectors/com.bisibility/mcp) | Hosted |

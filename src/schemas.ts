@@ -634,9 +634,11 @@ export const listRankedKeywordSuggestionsInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Server-enforced maximum provider cost for a cache miss, in cents."),
+      .describe(
+        "Server-enforced maximum provider cost for a cache miss, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     offset: z.number().int().min(0).max(900).multipleOf(100).optional(),
     project_id: projectIdInput,
   })
@@ -654,9 +656,11 @@ export const researchKeywordsInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Best-effort maximum provider cost for this request, in cents."),
+      .describe(
+        "Best-effort maximum provider cost for this request, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     mode: z.enum(["auto", "related", "suggestions", "ideas"]).optional(),
     project_id: projectIdInput,
     result_limit: z.union([z.literal(100), z.literal(300), z.literal(500)]).optional(),
@@ -678,9 +682,11 @@ export const estimateKeywordResearchCostInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Best-effort maximum provider cost for the paid request, in cents."),
+      .describe(
+        "Best-effort maximum provider cost for the paid request, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     mode: z
       .enum(["auto", "related", "suggestions", "ideas"])
       .optional()
@@ -716,9 +722,11 @@ export const analyzeBacklinksInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Best-effort maximum provider cost for this request, in cents."),
+      .describe(
+        "Best-effort maximum provider cost for this request, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     mode: z
       .enum(["as_is", "one_per_domain"])
       .optional()
@@ -745,9 +753,11 @@ export const estimateBacklinksCostInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Best-effort maximum provider cost for the paid request, in cents."),
+      .describe(
+        "Best-effort maximum provider cost for the paid request, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     mode: z
       .enum(["as_is", "one_per_domain"])
       .optional()
@@ -767,6 +777,18 @@ export const estimateBacklinksCostInputSchema = z
 
 export const loadMoreBacklinkRowsInputSchema = z
   .object({
+    max_cost_cents: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe(
+        "0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
+    estimate_only: z
+      .boolean()
+      .optional()
+      .describe("Free cache-aware next-page estimate without provider calls."),
     include_subdomains: z
       .boolean()
       .optional()
@@ -956,9 +978,11 @@ export const getKeywordMetricsInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Best-effort maximum provider cost for this request, in cents."),
+      .describe(
+        "Best-effort maximum provider cost for this request, in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts.",
+      ),
     project_id: projectIdInput,
   })
   .strict();
@@ -1121,9 +1145,11 @@ export const runRankCheckInputSchema = z
     max_cost_cents: z
       .number()
       .int()
-      .positive()
+      .nonnegative()
       .optional()
-      .describe("Server-enforced maximum for the preflight cost estimate of this check, in cents."),
+      .describe(
+        "Server-enforced maximum for the preflight cost estimate of this check, in cents. 0 = cached result only; fresh rank checks have no cache and always refuse zero before creating work.",
+      ),
     provider_id: providerIdInput
       .optional()
       .describe("SERP provider id, validated server-side. Known values: dataforseo and serpapi."),
@@ -1390,11 +1416,30 @@ export const listTrafficSnapshotsInputSchema = z
 
 export const listSearchPerformanceQueryStatsInputSchema = z
   .object({
+    clicks_min: z.number().int().min(0).optional(),
     connection_id: connectionIdInput.optional(),
+    country: z
+      .string()
+      .trim()
+      .length(3)
+      .regex(/^[a-zA-Z]{3}$/)
+      .optional(),
+    device: z.enum(["desktop", "mobile", "tablet"]).optional(),
+    dimensions: z
+      .array(z.enum(["query", "page", "country", "device"]))
+      .refine((value) => value.includes("query"), { message: "dimensions must include query." })
+      .meta({ contains: { const: "query" } })
+      .optional(),
     end_date: dateInput,
+    impressions_min: z.number().int().min(0).optional(),
     limit: z.number().int().min(1).max(1000).optional(),
+    offset: z.number().int().min(0).optional(),
+    page_path: optionalLimitedText(2048),
+    page_path_match: z.enum(["contains", "prefix"]).optional(),
+    position_max: z.number().min(0).optional(),
     project_id: projectIdInput,
     query: optionalLimitedText(1000),
+    query_match: z.enum(["equals", "contains"]).optional(),
     start_date: dateInput,
   })
   .strict();
@@ -1730,7 +1775,35 @@ export const updateNotificationPreferencesInputSchema = z
     alert_slack: notificationPreferenceInput,
     alert_webhook: notificationPreferenceInput,
     check_email: notificationPreferenceInput,
-    check_in_app: notificationPreferenceInput,
+    check_in_app: z
+      .boolean()
+      .meta({ deprecated: true })
+      .describe(
+        "Read-only compatibility value, ignored on writes. Use check_notification_setting; ignored writes return a warning.",
+      )
+      .optional(),
+    check_notification_setting: z
+      .enum(["all", "important", "none"])
+      .describe("Check summary mode, default important.")
+      .optional(),
+    check_notification_top_n: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .describe("Top-N entry or exit threshold, default 10.")
+      .optional(),
+    check_notification_position_move: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .describe("Inclusive position movement threshold, default 5.")
+      .optional(),
+    provider_incident_in_app: z
+      .boolean()
+      .describe("Show provider incident notices in the app; enabled by default.")
+      .optional(),
     import_email: notificationPreferenceInput,
     import_in_app: notificationPreferenceInput,
     invite_email: notificationPreferenceInput,
@@ -1746,6 +1819,10 @@ export const updateNotificationPreferencesInputSchema = z
       value.alert_webhook,
       value.check_email,
       value.check_in_app,
+      value.check_notification_setting,
+      value.check_notification_top_n,
+      value.check_notification_position_move,
+      value.provider_incident_in_app,
       value.import_email,
       value.import_in_app,
       value.invite_email,

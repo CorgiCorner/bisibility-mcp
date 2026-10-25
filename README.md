@@ -48,7 +48,7 @@ npm run build
 The SDK is consumed from the npm registry:
 
 ```json
-"@bisibility/sdk": "^0.18.0"
+"@bisibility/sdk": "^0.22.0"
 ```
 
 ### MCPB bundle
@@ -97,9 +97,9 @@ The server consumes the public ID contract from the published
 `BISIBILITY_MCP_READ_ONLY` accepts `1`, `true`, `yes`, or `on`, ignoring case. When enabled,
 write tools are not registered and do not appear in `tools/list`.
 
-`BISIBILITY_MCP_TOOLSETS` is an optional comma-separated allowlist. Valid toolsets are `account`, `agent-reports`, `ai-visibility`,
-`alerts`, `analytics`, `backlinks`, `checks`, `competitors`, `domain-overview`, `keywords`,
-`notifications`, `project-context`, `projects`, `prompt-explorer`, `providers`, `rank-history`, `saved-keywords`, `saved-views`, `signals`, `site-audits`, `sitemaps`,
+`BISIBILITY_MCP_TOOLSETS` is an optional comma-separated allowlist. Valid toolsets are `account`, `agent-reports`,
+`alerts`, `analytics`, `backlinks`, `brand-visibility`, `checks`, `competitors`, `domain-overview`, `keywords`,
+`notifications`, `page-indexing`, `project-context`, `projects`, `prompt-explorer`, `prompt-research`, `prompt-tracker`, `providers`, `rank-history`, `saved-keywords`, `saved-views`, `signals`, `site-audits`, `sitemaps`,
 `system`, `team`, `tokens`, and `webhooks`. An unknown value prevents the server from starting.
 When the variable is unset, all toolsets are registered. The toolset filter and read-only mode
 compose. The allowlist is a scope control, not a way to improve tool selection.
@@ -192,7 +192,7 @@ settled total, cannot be extended with `load_more_backlink_rows`, and does not s
 | Discovery | Health, capabilities, provider rates, and cost estimates |
 | Rank tracking | Projects, keywords, checks, rank history, and sitemaps |
 | Analytics | Traffic snapshots, query statistics, signals, backlinks, and Domain Overview |
-| Agent analysis | Project context, saved reports, AI visibility, synthetic prompt comparisons, and bounded site audits |
+| Agent analysis | Project context, saved reports, Brand Visibility, synthetic prompt comparisons, and bounded site audits |
 | Collaboration | Alerts, team members, invitations, and notifications |
 | Administration | Providers, API keys, personal tokens, webhooks, and migration tokens |
 
@@ -249,6 +249,13 @@ The hosted endpoint has its own inventory.
 - `list_local_monitor_point_listings`
 - `list_local_monitor_point_history`
 - `export_local_monitor_run`
+- `get_page_indexing_report`
+- `list_page_indexing_urls`
+- `get_page_indexing_settings`
+- `update_page_indexing_settings`
+- `list_search_index_sitemaps`
+- `get_search_index_sitemap`
+- `inspect_search_index_urls`
 - `list_sitemap_monitors`
 - `enable_sitemap_monitor`
 - `disable_sitemap_monitor`
@@ -311,45 +318,45 @@ The hosted endpoint has its own inventory.
 - `list_agent_reports`
 - `create_agent_report`
 - `get_agent_report`
-- `analyze_ai_visibility`
+- `analyze_brand_visibility`
 - `get_ai_research_catalog`
 - `compare_ai_prompts`
 - `run_site_audit`
 - `list_site_audits`
 - `get_site_audit`
 
-- `list_ai_tracking_topics`
-- `create_ai_tracking_topic`
-- `update_ai_tracking_topic`
-- `archive_ai_tracking_topic`
-- `list_ai_tracking_prompts`
-- `create_ai_tracking_prompt`
-- `update_ai_tracking_prompt`
-- `archive_ai_tracking_prompt`
-- `list_ai_tracking_schedules`
-- `create_ai_tracking_schedule`
-- `update_ai_tracking_schedule`
-- `archive_ai_tracking_schedule`
-- `preview_ai_tracking_run`
-- `create_ai_tracking_run`
-- `list_ai_tracking_runs`
-- `get_ai_tracking_run`
-- `list_ai_tracking_samples`
-- `cancel_ai_tracking_run`
-- `retry_ai_tracking_run`
-- `get_ai_tracking_history`
-- `get_ai_tracking_trends`
-- `export_ai_tracking_evidence`
-- `suggest_ai_tracking_prompts`
-- `accept_ai_tracking_suggestions`
-- `ai_tracking_suggestions_preview`
-- `ai_tracking_suggestions_generate`
+- `list_prompt_tracker_topics`
+- `create_prompt_tracker_topic`
+- `update_prompt_tracker_topic`
+- `archive_prompt_tracker_topic`
+- `list_prompt_tracker_prompts`
+- `create_prompt_tracker_prompt`
+- `update_prompt_tracker_prompt`
+- `archive_prompt_tracker_prompt`
+- `list_prompt_tracker_schedules`
+- `create_prompt_tracker_schedule`
+- `update_prompt_tracker_schedule`
+- `archive_prompt_tracker_schedule`
+- `preview_prompt_tracker_run`
+- `create_prompt_tracker_run`
+- `list_prompt_tracker_runs`
+- `get_prompt_tracker_run`
+- `list_prompt_tracker_samples`
+- `cancel_prompt_tracker_run`
+- `retry_prompt_tracker_run`
+- `get_prompt_tracker_history`
+- `get_prompt_tracker_trends`
+- `export_prompt_tracker_evidence`
+- `suggest_prompt_research_prompts`
+- `accept_prompt_research_suggestions`
+- `prompt_research_suggestions_preview`
+- `prompt_research_suggestions_generate`
 
 </details>
 
 All protected tools use the configured `BISIBILITY_API_KEY`. Tools that accept an
 `idempotency_key` forward it as the API `Idempotency-Key` request option. The key is required
-for `create_ai_tracking_run`, `retry_ai_tracking_run`, and `ai_tracking_suggestions_generate`;
+for `create_prompt_tracker_run`, `retry_prompt_tracker_run`, and `prompt_research_suggestions_generate`;
 generation requires a UUID. Other tools expose optional keys where supported by their schemas.
 
 The list above is asserted by a test (`test/tools.test.ts`), so it stays in sync with the
@@ -377,8 +384,8 @@ safe estimate-first step, call `analyze_domain_overview` with `estimate_only: tr
 `max_cost_cents: 0`; use the same zero cap for a cache-only attempt. A positive value caps the
 permitted provider charge.
 
-AI visibility reads a limited provider-observed dataset. Prompt Explorer runs synthetic prompts;
-it does not measure all user conversations or observed AI visibility. Observed visibility requires an explicit
+Brand Visibility reads a limited provider-observed dataset. Prompt Explorer runs synthetic prompts;
+it does not measure all user conversations or observed Brand Visibility. Observed visibility requires an explicit
 whole-cent `max_cost_cents` cap. Prompt comparison uses that cap in default hard-cap mode;
 explicit provider actual-cost mode uses acknowledged non-guaranteed estimates and an advisory limit. Start with `estimate_only: true`
 and a zero cap. Site audits crawl only the project domain within a bounded page count and deadline;
@@ -435,11 +442,11 @@ npm run build
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-### AI tracking
+### Prompt Tracker
 
-The `ai-tracking` toolset exposes 26 project-scoped tools for topics, immutable prompt revisions,
-disabled schedules, spend-free preview, consented runs, samples, history, trends, exports and
-explicitly accepted prompt suggestions. Read-only sessions retain preview and evidence reads.
+The `prompt-tracker` toolset exposes 22 project-scoped tools for topics, immutable prompt revisions,
+disabled schedules, spend-free preview, consented runs, samples, history, trends and exports.
+Read-only sessions retain preview and evidence reads.
 Launch and retry require reviewed credential/budget/consent revisions, explicit paid consent,
 and a stable `idempotency_key`, forwarded through the SDK as `Idempotency-Key`. No operation
 starts an automatic paid baseline.
@@ -448,8 +455,14 @@ starts an automatic paid baseline.
 catalog model IDs, optional web search and locale hints, and an explicit actual-cost policy.
 Actual-cost consent acknowledges that its estimate is not a guaranteed maximum.
 
-Model prompt generation uses `ai_tracking_suggestions_preview` followed by
-`ai_tracking_suggestions_generate`. Preview reviews all five context fields, selected competitors,
+### Prompt Research
+
+The `prompt-research` toolset exposes prompt suggestions. `suggest_prompt_research_prompts` reads
+the reviewed project context and returns heuristic templates with no measured popularity.
+`accept_prompt_research_suggestions` saves explicitly accepted drafts and starts no provider work.
+
+Model prompt generation uses `prompt_research_suggestions_preview` followed by
+`prompt_research_suggestions_generate`. Preview reviews all five context fields, selected competitors,
 model and market without paid provider work. Generation requires the complete unexpired frozen
 preview, explicit paid consent and a stable UUID `idempotency_key`. Forecasts have no guaranteed
 maximum; generated drafts carry no measured popularity. Accepted edits retain the trusted
@@ -500,3 +513,26 @@ never start provider work or schedules. These source changes are unreleased; pac
 Use `preview_project_defaults` to read the current draft and impact; it performs no settings writes or provider work, but the server still requires settings permission. After the caller explicitly approves that draft, call `update_project_defaults` with the same settings and `review` containing the returned `expected_source_hash`, string `expected_revision`, `preview_token`, a stable `idempotency_key`, and `confirmed: true`. Missing confirmation returns 428; stale or expired reviews return 409. For a lost response, reuse the exact body and command key. The tools never confirm automatically.
 
 The SDK requires the server capability `features.reviewed_project_defaults: "v1"` before sending either preview or reviewed-update PATCH. It refuses older servers rather than risking a write disguised as preview. This marker does not grant settings permission.
+
+## Page indexing
+
+See the [Page indexing tool reference](docs/PAGE_INDEXING.md).
+
+The `page-indexing` toolset reads Search Console sitemaps and explicitly inspects URLs.
+Results are Google's indexed state, not a live test, and may be partial or delayed.
+`list_search_index_sitemaps` reads the connected property's sitemaps;
+`get_search_index_sitemap` accepts the full sitemap URL in `path`.
+`inspect_search_index_urls` requires write scope and accepts 1-10 URLs, plus an optional
+`idempotency_key` (1-200 characters) for safe retries. Inspect each per-URL result for errors, even on success.
+Manual and background inspections share the project's daily allowance; inspect per-URL errors
+for rate-limit reset evidence. Read-only mode hides URL inspection.
+
+`get_page_indexing_report`, `list_page_indexing_urls` and `get_page_indexing_settings`
+read stored results and settings without calling Google. The URL list supports cursor paging,
+group, reason, sitemap, source and substring filters, plus `changed_since` (an RFC 3339 date-time)
+and optional history via `history="true"`. `changed_since` includes URLs with a stored tracked
+change at or after the timestamp, before pagination.
+Check completeness and freshness before interpreting totals. `update_page_indexing_settings`
+changes the background budget mode or fixed daily limit and accepts an optional `idempotency_key` (1-200 characters).
+Manual and background inspections share an estimated property counter with a Pacific midnight reset.
+Deployment-supported modes are returned in settings; `available_quota` is self-host only.

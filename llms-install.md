@@ -30,3 +30,11 @@ Example:
 ```
 
 Never print, log, or commit the user's credential.
+
+Use `BISIBILITY_MCP_TOOLSETS=page-indexing` for Search Console sitemap reads and explicit
+URL inspection. Inspection requires write scope; `BISIBILITY_MCP_READ_ONLY=1` hides it.
+Results are Google's indexed state, not a live test, and may be partial.
+
+The same toolset includes stored reports, cursor-paged URLs and settings reads, plus the
+write-scoped `update_page_indexing_settings`. Stored reads and settings changes never call Google.
+Use the [Page indexing tool reference](docs/PAGE_INDEXING.md) for filters and background budgets.

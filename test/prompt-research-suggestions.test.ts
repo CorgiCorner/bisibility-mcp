@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { aiTrackingSchemas } from "../src/ai-tracking-schemas.js";
-import { aiTrackingSuggestionSchemas } from "../src/ai-tracking-suggestion-schemas.js";
+import { promptResearchSuggestionSchemas } from "../src/prompt-research-suggestion-schemas.js";
+import { promptTrackerSchemas } from "../src/prompt-tracker-schemas.js";
 import { type BisibilityToolClient, registerBisibilityTools } from "../src/tools.js";
 const project = "prj_abcdefghijklmnopqrstuvwx";
 const key = "11111111-1111-4111-8111-111111111111";
@@ -45,8 +45,8 @@ function harness(readOnly = false) {
     { annotations: { readOnlyHint: boolean; openWorldHint: boolean } }
   >();
   const client = {
-    aiTrackingSuggestionsPreview: vi.fn(async () => ({ data: preview })),
-    aiTrackingSuggestionsGenerate: vi.fn(async () => ({
+    promptResearchSuggestionsPreview: vi.fn(async () => ({ data: preview })),
+    promptResearchSuggestionsGenerate: vi.fn(async () => ({
       data: { generation_id: "asg_abcdefghijklmnopqrstuvwx" },
     })),
   };
@@ -57,31 +57,31 @@ function harness(readOnly = false) {
         handlers.set(name, handler);
       },
     } as never,
-    { client: client as unknown as BisibilityToolClient, toolsets: ["ai-tracking"], readOnly },
+    { client: client as unknown as BisibilityToolClient, toolsets: ["prompt-research"], readOnly },
   );
   return { client, handlers, configs };
 }
 describe("reviewed model generation MCP contract", () => {
   it("retains context review and new preview in read-only sessions and excludes paid generation", () => {
     const { configs } = harness(true);
-    expect(configs.get("ai_tracking_suggestions_preview")?.annotations.readOnlyHint).toBe(true);
-    expect(configs.has("suggest_ai_tracking_prompts")).toBe(true);
-    expect(configs.has("ai_tracking_suggestions_generate")).toBe(false);
+    expect(configs.get("prompt_research_suggestions_preview")?.annotations.readOnlyHint).toBe(true);
+    expect(configs.has("suggest_prompt_research_prompts")).toBe(true);
+    expect(configs.has("prompt_research_suggestions_generate")).toBe(false);
     expect(
-      harness().configs.get("ai_tracking_suggestions_generate")?.annotations.openWorldHint,
+      harness().configs.get("prompt_research_suggestions_generate")?.annotations.openWorldHint,
     ).toBe(true);
   });
   it("delegates the exact snapshot and frozen preview to SDK with header-only UUID", async () => {
     const { client, handlers } = harness();
-    await handlers.get("ai_tracking_suggestions_preview")?.({ project_id: project, ...input });
-    expect(client.aiTrackingSuggestionsPreview).toHaveBeenCalledWith(project, input);
-    await handlers.get("ai_tracking_suggestions_generate")?.({
+    await handlers.get("prompt_research_suggestions_preview")?.({ project_id: project, ...input });
+    expect(client.promptResearchSuggestionsPreview).toHaveBeenCalledWith(project, input);
+    await handlers.get("prompt_research_suggestions_generate")?.({
       project_id: project,
       preview,
       consent: true,
       idempotency_key: key,
     });
-    expect(client.aiTrackingSuggestionsGenerate).toHaveBeenCalledWith(
+    expect(client.promptResearchSuggestionsGenerate).toHaveBeenCalledWith(
       project,
       { preview, consent: true },
       { idempotencyKey: key },
@@ -90,7 +90,7 @@ describe("reviewed model generation MCP contract", () => {
   it("rejects oversized Unicode review, missing consent and fabricated popularity/provenance", () => {
     for (const field of ["business", "audience", "products", "goals", "agent_rules"]) {
       expect(
-        aiTrackingSuggestionSchemas.aiTrackingSuggestionsPreview.safeParse({
+        promptResearchSuggestionSchemas.promptResearchSuggestionsPreview.safeParse({
           project_id: project,
           ...input,
           input_snapshot: {
@@ -108,13 +108,13 @@ describe("reviewed model generation MCP contract", () => {
       },
     };
     expect(
-      aiTrackingSuggestionSchemas.aiTrackingSuggestionsPreview.safeParse({
+      promptResearchSuggestionSchemas.promptResearchSuggestionsPreview.safeParse({
         project_id: project,
         ...oversized,
       }).success,
     ).toBe(false);
     expect(
-      aiTrackingSuggestionSchemas.aiTrackingSuggestionsGenerate.safeParse({
+      promptResearchSuggestionSchemas.promptResearchSuggestionsGenerate.safeParse({
         project_id: project,
         preview,
         consent: false,
@@ -122,7 +122,7 @@ describe("reviewed model generation MCP contract", () => {
       }).success,
     ).toBe(false);
     expect(
-      aiTrackingSuggestionSchemas.aiTrackingSuggestionsGenerate.safeParse({
+      promptResearchSuggestionSchemas.promptResearchSuggestionsGenerate.safeParse({
         project_id: project,
         preview,
         consent: true,
@@ -136,19 +136,19 @@ describe("reviewed model generation MCP contract", () => {
       generation_reference: { generation_id: "asg_abcdefghijklmnopqrstuvwx", draft_id: key },
     };
     expect(
-      aiTrackingSchemas.acceptAiTrackingSuggestions.safeParse({
+      promptTrackerSchemas.acceptPromptResearchSuggestions.safeParse({
         project_id: project,
         drafts: [draft],
       }).success,
     ).toBe(true);
     expect(
-      aiTrackingSchemas.acceptAiTrackingSuggestions.safeParse({
+      promptTrackerSchemas.acceptPromptResearchSuggestions.safeParse({
         project_id: project,
         drafts: [{ ...draft, generation_reference: undefined }],
       }).success,
     ).toBe(false);
     expect(
-      aiTrackingSchemas.acceptAiTrackingSuggestions.safeParse({
+      promptTrackerSchemas.acceptPromptResearchSuggestions.safeParse({
         project_id: project,
         drafts: [{ ...draft, popularity: 100 }],
       }).success,
@@ -161,14 +161,14 @@ describe("reviewed model generation MCP contract", () => {
       domain: "competitor.example.com",
     };
     expect(
-      aiTrackingSuggestionSchemas.aiTrackingSuggestionsPreview.safeParse({
+      promptResearchSuggestionSchemas.promptResearchSuggestionsPreview.safeParse({
         project_id: project,
         ...input,
         input_snapshot: { ...input.input_snapshot, competitors: [competitor] },
       }).success,
     ).toBe(true);
     expect(
-      aiTrackingSuggestionSchemas.aiTrackingSuggestionsPreview.safeParse({
+      promptResearchSuggestionSchemas.promptResearchSuggestionsPreview.safeParse({
         project_id: project,
         ...input,
         input_snapshot: { ...input.input_snapshot, competitors: [competitor, competitor] },
@@ -177,7 +177,7 @@ describe("reviewed model generation MCP contract", () => {
     const generation_reference = { generation_id: "asg_abcdefghijklmnopqrstuvwx", draft_id: key };
     const provider_dataset_reference = { report_id: "agr_abcdefghijklmnopqrstuvwx", row_index: 0 };
     const parse = (draft: unknown) =>
-      aiTrackingSchemas.acceptAiTrackingSuggestions.safeParse({
+      promptTrackerSchemas.acceptPromptResearchSuggestions.safeParse({
         project_id: project,
         drafts: [draft],
       }).success;

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.19.0 - 2026-10-25
+
+- **Breaking:** Rename AI Tracking tools to Prompt Tracker and AI Visibility to Brand Visibility. Move prompt suggestion tools to Prompt Research.
+
+- Add Page indexing reports, filtered URL history, sitemap reads, explicit URL inspection, and background inspection settings.
+
+- Add check summaries, incident preferences and retained evidence; new SERP connections stay disabled when another is active.
+
+- Add Prompt Explorer engine mode, search query filters, zero-cap cache reads, and clearer Domain Overview failures.
+
+- Upgrade Node.js to 22.23.4 and use `@bisibility/sdk` 0.22.0 with patched validation and request-body dependencies.
+
 ## 0.18.0 - 2026-10-20
 
 - Use `@bisibility/sdk` 0.18.0 and align the version with the 0.18 release of the Bisibility SDKs, CLI and MCP server.

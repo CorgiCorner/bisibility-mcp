@@ -72,7 +72,7 @@ const aiAnalysisFields = {
     .min(0)
     .max(1000)
     .describe(
-      "Maximum accepted provider cost in cents. Estimates and cache reads do not spend credits.",
+      "Maximum accepted provider cost in cents. 0 = cached result only; a cache miss returns cost_limit_exceeded with estimated_cost_cents before provider calls, holds or attempts. Extended-option misses return pricing_unavailable when pricing requires provider metadata.",
     ),
   estimate_only: z
     .boolean()
@@ -83,7 +83,7 @@ const aiAnalysisFields = {
     .default(false)
     .describe("Bypass the stored result and issue a new paid request when admitted."),
 };
-export const analyzeAiVisibilityInputSchema = z
+export const analyzeBrandVisibilityInputSchema = z
   .strictObject({
     ...aiAnalysisFields,
     target_type: z
@@ -174,6 +174,16 @@ export const compareAiPromptsInputSchema = z
       .optional()
       .meta({ uniqueItems: true })
       .describe("Distinct model IDs advertised by get_ai_research_catalog."),
+    engines: z
+      .array(z.enum(["chat_gpt", "claude", "gemini", "perplexity"]))
+      .min(1)
+      .max(4)
+      .refine((engines) => new Set(engines).size === engines.length)
+      .optional()
+      .meta({ uniqueItems: true })
+      .describe(
+        "Engine mode on Credits: each engine answers with its calibrated flagship model under the hard cap. Excludes models and max_output_tokens.",
+      ),
     web_search: z.boolean().default(false).describe("Enable provider web search when supported."),
     country_iso_code: z
       .string()
@@ -206,6 +216,14 @@ export const compareAiPromptsInputSchema = z
       context.addIssue({ code: "custom", path: [path], message });
     if (value.country_iso_code && !value.web_search)
       issue("country_iso_code", "Country hints require web search.");
+    if (value.engines) {
+      if (value.models !== undefined)
+        issue("models", "Engine mode runs each engine's calibrated model. Omit models.");
+      if (value.max_output_tokens !== 512)
+        issue("max_output_tokens", "Engine mode uses the calibrated output length.");
+      if (value.cost_policy !== "hard_cap")
+        issue("engines", "Engine mode is available with Credits and a hard cost cap only.");
+    }
     if (value.cost_policy === "hard_cap") {
       if (value.max_cost_cents === undefined)
         issue("max_cost_cents", "A hard cost cap is required.");

@@ -1,6 +1,6 @@
 import { BisibilityClient } from "@bisibility/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { aiTrackingSchemas } from "../src/ai-tracking-schemas.js";
+import { promptTrackerSchemas } from "../src/prompt-tracker-schemas.js";
 import { registerBisibilityTools } from "../src/tools.js";
 
 const project = "prj_abcdefghijklmnopqrstuvwx";
@@ -76,7 +76,7 @@ function harness(savedEnabled = false) {
         baseUrl: "https://api.example.com/api/v1",
         fetch,
       }),
-      toolsets: ["ai-tracking"],
+      toolsets: ["prompt-tracker"],
     },
   );
   async function invoke(
@@ -84,7 +84,7 @@ function harness(savedEnabled = false) {
     input: unknown,
     expectedError = false,
   ) {
-    const handler = handlers.get(`${operation}_ai_tracking_schedule`);
+    const handler = handlers.get(`${operation}_prompt_tracker_schedule`);
     expect(handler).toBeDefined();
     const result = await handler?.(input);
     expect(result?.isError === true, JSON.stringify(result)).toBe(expectedError);
@@ -94,7 +94,7 @@ function harness(savedEnabled = false) {
     if (!write) throw new Error("The schedule handler did not invoke the SDK transport.");
     const [url, init] = write;
     expect(String(url)).toBe(
-      `https://api.example.com/api/v1/projects/${project}/ai-tracking/schedules${operation === "update" ? `/${schedule}` : ""}`,
+      `https://api.example.com/api/v1/projects/${project}/prompt-tracker/schedules${operation === "update" ? `/${schedule}` : ""}`,
     );
     expect(init?.method).toBe(operation === "create" ? "POST" : "PATCH");
     return JSON.parse(String(init?.body));
@@ -102,9 +102,9 @@ function harness(savedEnabled = false) {
   return { invoke };
 }
 
-describe("AI tracking schedule schemas", () => {
+describe("Prompt Tracker schedule schemas", () => {
   it("keeps the disabled creation default without inventing recurring consent", () => {
-    const parsed = aiTrackingSchemas.createAiTrackingSchedule.parse({
+    const parsed = promptTrackerSchemas.createPromptTrackerSchedule.parse({
       project_id: project,
       ...fields,
     });
@@ -115,19 +115,19 @@ describe("AI tracking schedule schemas", () => {
 
   it("leaves enabled absent when updating schedule fields", () => {
     const input = { ...updateScope, ...fields };
-    expect(aiTrackingSchemas.updateAiTrackingSchedule.parse(input)).toEqual(input);
+    expect(promptTrackerSchemas.updatePromptTrackerSchedule.parse(input)).toEqual(input);
   });
 
   it.each(patches)("accepts a partial update %j without adding fields", (patch) => {
     const input = { ...updateScope, ...patch };
-    expect(aiTrackingSchemas.updateAiTrackingSchedule.parse(input)).toEqual(input);
+    expect(promptTrackerSchemas.updatePromptTrackerSchedule.parse(input)).toEqual(input);
   });
 
   it.each(operations)("preserves explicit or absent top-level %s consent", (operation) => {
     const schema =
       operation === "create"
-        ? aiTrackingSchemas.createAiTrackingSchedule
-        : aiTrackingSchemas.updateAiTrackingSchedule;
+        ? promptTrackerSchemas.createPromptTrackerSchedule
+        : promptTrackerSchemas.updatePromptTrackerSchedule;
     for (const consent of consentCases) {
       const input = {
         ...(operation === "create" ? { project_id: project } : updateScope),
@@ -142,24 +142,27 @@ describe("AI tracking schedule schemas", () => {
 
   it("retains required creation fields and complete reviewed configuration validation", () => {
     expect(
-      aiTrackingSchemas.createAiTrackingSchedule.safeParse({ project_id: project, enabled: false })
-        .success,
+      promptTrackerSchemas.createPromptTrackerSchedule.safeParse({
+        project_id: project,
+        enabled: false,
+      }).success,
     ).toBe(false);
     for (const invalidConfiguration of [{ consent: true }, { ...configuration, consent: false }]) {
       expect(
-        aiTrackingSchemas.updateAiTrackingSchedule.safeParse({
+        promptTrackerSchemas.updatePromptTrackerSchedule.safeParse({
           ...updateScope,
           configuration: invalidConfiguration,
         }).success,
       ).toBe(false);
     }
     expect(
-      aiTrackingSchemas.updateAiTrackingSchedule.safeParse({ ...updateScope, extra: true }).success,
+      promptTrackerSchemas.updatePromptTrackerSchedule.safeParse({ ...updateScope, extra: true })
+        .success,
     ).toBe(false);
   });
 });
 
-describe("AI tracking schedule handlers through the SDK", () => {
+describe("Prompt Tracker schedule handlers through the SDK", () => {
   it("sends the disabled creation default without deriving consent from configuration", async () => {
     const body = await harness().invoke("create", { project_id: project, ...fields });
     expect(body).toEqual({ ...fields, enabled: false });

@@ -166,42 +166,56 @@ const expectedToolNames = [
   "list_agent_reports",
   "create_agent_report",
   "get_agent_report",
-  "analyze_ai_visibility",
+  "analyze_brand_visibility",
   "get_ai_research_catalog",
   "compare_ai_prompts",
   "run_site_audit",
   "list_site_audits",
   "get_site_audit",
-  "list_ai_tracking_topics",
-  "create_ai_tracking_topic",
-  "update_ai_tracking_topic",
-  "archive_ai_tracking_topic",
-  "list_ai_tracking_prompts",
-  "create_ai_tracking_prompt",
-  "update_ai_tracking_prompt",
-  "archive_ai_tracking_prompt",
-  "list_ai_tracking_schedules",
-  "create_ai_tracking_schedule",
-  "update_ai_tracking_schedule",
-  "archive_ai_tracking_schedule",
-  "preview_ai_tracking_run",
-  "create_ai_tracking_run",
-  "list_ai_tracking_runs",
-  "get_ai_tracking_run",
-  "list_ai_tracking_samples",
-  "cancel_ai_tracking_run",
-  "retry_ai_tracking_run",
-  "get_ai_tracking_history",
-  "get_ai_tracking_trends",
-  "export_ai_tracking_evidence",
-  "suggest_ai_tracking_prompts",
-  "accept_ai_tracking_suggestions",
-  "ai_tracking_suggestions_preview",
-  "ai_tracking_suggestions_generate",
+  "list_prompt_tracker_topics",
+  "create_prompt_tracker_topic",
+  "update_prompt_tracker_topic",
+  "archive_prompt_tracker_topic",
+  "list_prompt_tracker_prompts",
+  "create_prompt_tracker_prompt",
+  "update_prompt_tracker_prompt",
+  "archive_prompt_tracker_prompt",
+  "list_prompt_tracker_schedules",
+  "create_prompt_tracker_schedule",
+  "update_prompt_tracker_schedule",
+  "archive_prompt_tracker_schedule",
+  "preview_prompt_tracker_run",
+  "create_prompt_tracker_run",
+  "list_prompt_tracker_runs",
+  "get_prompt_tracker_run",
+  "list_prompt_tracker_samples",
+  "cancel_prompt_tracker_run",
+  "retry_prompt_tracker_run",
+  "get_prompt_tracker_history",
+  "get_prompt_tracker_trends",
+  "export_prompt_tracker_evidence",
+  "suggest_prompt_research_prompts",
+  "accept_prompt_research_suggestions",
+  "prompt_research_suggestions_preview",
+  "prompt_research_suggestions_generate",
+  "list_search_index_sitemaps",
+  "get_search_index_sitemap",
+  "inspect_search_index_urls",
+  "get_page_indexing_report",
+  "list_page_indexing_urls",
+  "get_page_indexing_settings",
+  "update_page_indexing_settings",
 ];
 
 function createClientMock(): Record<keyof BisibilityToolClient, ReturnType<typeof vi.fn>> {
   return {
+    getPageIndexingReport: vi.fn(),
+    listPageIndexingUrls: vi.fn(),
+    getPageIndexingSettings: vi.fn(),
+    updatePageIndexingSettings: vi.fn(),
+    listSearchIndexSitemaps: vi.fn(),
+    getSearchIndexSitemap: vi.fn(),
+    inspectSearchIndexUrls: vi.fn(),
     listRankCheckRuns: vi.fn(),
     getRankCheckRun: vi.fn(),
     getProjectContext: vi.fn(),
@@ -209,34 +223,34 @@ function createClientMock(): Record<keyof BisibilityToolClient, ReturnType<typeo
     listAgentReports: vi.fn(),
     createAgentReport: vi.fn(),
     getAgentReport: vi.fn(),
-    analyzeAiVisibility: vi.fn(),
-    listAiTrackingTopics: vi.fn(),
-    createAiTrackingTopic: vi.fn(),
-    updateAiTrackingTopic: vi.fn(),
-    archiveAiTrackingTopic: vi.fn(),
-    listAiTrackingPrompts: vi.fn(),
-    createAiTrackingPrompt: vi.fn(),
-    updateAiTrackingPrompt: vi.fn(),
-    archiveAiTrackingPrompt: vi.fn(),
-    listAiTrackingSchedules: vi.fn(),
-    createAiTrackingSchedule: vi.fn(),
-    updateAiTrackingSchedule: vi.fn(),
-    archiveAiTrackingSchedule: vi.fn(),
-    previewAiTrackingRun: vi.fn(),
-    createAiTrackingRun: vi.fn(),
-    listAiTrackingRuns: vi.fn(),
-    getAiTrackingRun: vi.fn(),
-    listAiTrackingSamples: vi.fn(),
-    cancelAiTrackingRun: vi.fn(),
-    retryAiTrackingRun: vi.fn(),
-    getAiTrackingHistory: vi.fn(),
-    getAiTrackingTrends: vi.fn(),
-    exportAiTrackingEvidence: vi.fn(),
-    suggestAiTrackingPrompts: vi.fn(),
-    acceptAiTrackingSuggestions: vi.fn(),
+    analyzeBrandVisibility: vi.fn(),
+    listPromptTrackerTopics: vi.fn(),
+    createPromptTrackerTopic: vi.fn(),
+    updatePromptTrackerTopic: vi.fn(),
+    archivePromptTrackerTopic: vi.fn(),
+    listPromptTrackerPrompts: vi.fn(),
+    createPromptTrackerPrompt: vi.fn(),
+    updatePromptTrackerPrompt: vi.fn(),
+    archivePromptTrackerPrompt: vi.fn(),
+    listPromptTrackerSchedules: vi.fn(),
+    createPromptTrackerSchedule: vi.fn(),
+    updatePromptTrackerSchedule: vi.fn(),
+    archivePromptTrackerSchedule: vi.fn(),
+    previewPromptTrackerRun: vi.fn(),
+    createPromptTrackerRun: vi.fn(),
+    listPromptTrackerRuns: vi.fn(),
+    getPromptTrackerRun: vi.fn(),
+    listPromptTrackerSamples: vi.fn(),
+    cancelPromptTrackerRun: vi.fn(),
+    retryPromptTrackerRun: vi.fn(),
+    getPromptTrackerHistory: vi.fn(),
+    getPromptTrackerTrends: vi.fn(),
+    exportPromptTrackerEvidence: vi.fn(),
+    suggestPromptResearchPrompts: vi.fn(),
+    acceptPromptResearchSuggestions: vi.fn(),
     getAiResearchCatalog: vi.fn(),
-    aiTrackingSuggestionsPreview: vi.fn(),
-    aiTrackingSuggestionsGenerate: vi.fn(),
+    promptResearchSuggestionsPreview: vi.fn(),
+    promptResearchSuggestionsGenerate: vi.fn(),
     compareAiPrompts: vi.fn(),
     runSiteAudit: vi.fn(),
     listSiteAudits: vi.fn(),
@@ -488,7 +502,7 @@ describe("registerBisibilityTools", () => {
   it("uses the same unprefixed snake_case names as the built-in HTTP server", () => {
     const { tools } = createToolHarness();
 
-    expect([...tools]).toHaveLength(140);
+    expect([...tools]).toHaveLength(147);
     expect([...tools.keys()].every((name) => /^[a-z][a-z0-9_]*$/.test(name))).toBe(true);
     expect([...tools.keys()].some((name) => name.startsWith("bisibility_"))).toBe(false);
   });
@@ -518,13 +532,27 @@ describe("registerBisibilityTools", () => {
     expect(configs.get("connect_provider")?.description).toContain("primary=true alias");
     expect(configs.get("connect_provider")?.description).toContain(
       "0 promotes the provider to primary and renumbers the rest; omitted keeps a reconnected " +
-        "provider's place and appends a new one",
+        "provider's place",
     );
     expect(configs.get("update_provider_settings")?.description).toContain(
       "primary is a deprecated compatibility alias",
     );
     expect(configs.get("set_primary_provider")?.description).toContain(
       "Deprecated compatibility tool",
+    );
+  });
+
+  it("describes independent SERP switches and disabled-by-default new connections", () => {
+    const { configs } = createToolHarness();
+    expect(configs.get("connect_provider")?.description).toContain(
+      "A new SERP connection starts disabled unless no other SERP connection is enabled, " +
+        "and is placed after existing SERP connections.",
+    );
+    expect(configs.get("connect_provider")?.description).toContain(
+      "Each provider has its own on/off switch; use set_provider_enabled to change it.",
+    );
+    expect(configs.get("connect_provider")?.description).toContain(
+      "For existing connections, use priority for ordering",
     );
   });
 
@@ -551,7 +579,7 @@ describe("registerBisibilityTools", () => {
       "resend_",
     ];
 
-    expect(tools.size).toBe(63);
+    expect(tools.size).toBe(68);
     expect(tools.has("estimate_backlinks_cost")).toBe(true);
     expect(tools.has("estimate_domain_overview_cost")).toBe(true);
     expect(tools.has("estimate_keyword_research_cost")).toBe(true);
@@ -775,7 +803,7 @@ describe("registerBisibilityTools", () => {
       "Use it for competitor analysis, competing sites, and rival rankings.",
     );
     expect(configs.get("list_search_performance_query_stats")?.description).toContain(
-      "query is an exact match unless query_match is contains; rows aggregate all countries and devices.",
+      "Rows aggregate every country and device only when no country or device filter or dimension is requested.",
     );
     expect(configs.get("get_capabilities")?.description).toContain(
       "public catalog; for what this session can do call get_session_profile and get_project (readiness)",
@@ -2510,11 +2538,21 @@ describe("registerBisibilityTools", () => {
       start_date: "2026-06-01",
     });
     await callTool("list_search_performance_query_stats", {
+      clicks_min: 0,
       connection_id: publicId("conn", "b"),
+      country: "usa",
+      device: "mobile",
+      dimensions: ["query", "page", "country", "device"],
       end_date: "2026-06-30",
+      impressions_min: 10,
       limit: 100,
+      offset: 100,
+      page_path: "/pricing",
+      page_path_match: "prefix",
+      position_max: 3.5,
       project_id: publicId("prj"),
       query: "rank tracker",
+      query_match: "contains",
       start_date: "2026-06-01",
     });
     const result = await callTool("sync_project_traffic", {
@@ -2530,10 +2568,20 @@ describe("registerBisibilityTools", () => {
       startDate: "2026-06-01",
     });
     expect(client.listSearchPerformanceQueryStats).toHaveBeenCalledWith(publicId("prj"), {
+      clicksMin: 0,
       connectionId: publicId("conn", "b"),
+      country: "usa",
+      device: "mobile",
+      dimensions: ["query", "page", "country", "device"],
       endDate: "2026-06-30",
+      impressionsMin: 10,
       limit: 100,
+      offset: 100,
+      pagePath: "/pricing",
+      pagePathMatch: "prefix",
+      positionMax: 3.5,
       query: "rank tracker",
+      queryMatch: "contains",
       startDate: "2026-06-01",
     });
     expect(client.syncProjectTraffic).toHaveBeenCalledWith(publicId("prj"), {

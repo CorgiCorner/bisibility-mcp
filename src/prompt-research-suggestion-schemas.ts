@@ -104,14 +104,14 @@ const preview = z.strictObject({
     .max(20)
     .describe("Forecast and generation limitations displayed for review."),
 });
-export const aiTrackingSuggestionSchemas = {
-  aiTrackingSuggestionsPreview: z.strictObject({
+export const promptResearchSuggestionSchemas = {
+  promptResearchSuggestionsPreview: z.strictObject({
     project_id: publicIdInput("prj").describe(
       "Project public ID; read membership and scope are enforced.",
     ),
     ...previewInput,
   }),
-  aiTrackingSuggestionsGenerate: z.strictObject({
+  promptResearchSuggestionsGenerate: z.strictObject({
     project_id: publicIdInput("prj").describe(
       "Project public ID; write membership and scope are enforced.",
     ),

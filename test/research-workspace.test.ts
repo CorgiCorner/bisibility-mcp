@@ -62,8 +62,8 @@ const cases = [
     [project, report],
   ],
   [
-    "analyze_ai_visibility",
-    "analyzeAiVisibility",
+    "analyze_brand_visibility",
+    "analyzeBrandVisibility",
     { project_id: project, ...analysis, estimate_only: true, idempotency_key: "stable-analysis" },
     [
       project,
@@ -118,7 +118,7 @@ const cases = [
 const writeNames = [
   "update_project_context",
   "create_agent_report",
-  "analyze_ai_visibility",
+  "analyze_brand_visibility",
   "compare_ai_prompts",
   "run_site_audit",
 ];
@@ -233,7 +233,7 @@ describe("research workspace tools", () => {
     const full = harness();
     for (const name of writeNames)
       expect(full.configs.get(name)?.annotations.readOnlyHint).toBe(false);
-    for (const name of ["analyze_ai_visibility", "compare_ai_prompts", "run_site_audit"])
+    for (const name of ["analyze_brand_visibility", "compare_ai_prompts", "run_site_audit"])
       expect(full.configs.get(name)?.annotations.openWorldHint).toBe(true);
     expect(full.configs.get("compare_ai_prompts")?.description).toContain("not observed");
   });
@@ -246,8 +246,8 @@ describe("research workspace tools", () => {
       "create_agent_report",
       { project_id: project, kind: "external", title: "Analysis", body: [], extra: true },
     ],
-    ["analyze_ai_visibility", { project_id: project, brand: "Example", domain: "example.com" }],
-    ["analyze_ai_visibility", { project_id: project, ...analysis, max_cost_cents: 1001 }],
+    ["analyze_brand_visibility", { project_id: project, brand: "Example", domain: "example.com" }],
+    ["analyze_brand_visibility", { project_id: project, ...analysis, max_cost_cents: 1001 }],
     [
       "compare_ai_prompts",
       { project_id: project, ...analysis, prompt: "Prompt", models: ["bad model!"] },
@@ -284,7 +284,8 @@ describe("research workspace tools", () => {
       for (const [name] of cases) {
         const schema = listed.find((tool) => tool.name === name)?.inputSchema;
         expect(schema?.additionalProperties).toBe(false);
-        if (name === "analyze_ai_visibility") expect(schema?.required).toContain("max_cost_cents");
+        if (name === "analyze_brand_visibility")
+          expect(schema?.required).toContain("max_cost_cents");
         if (name === "compare_ai_prompts") expect(schema?.oneOf).toHaveLength(2);
         if (name === "get_agent_report" || name === "get_site_audit")
           expect(schema?.properties?.report_id).toMatchObject({

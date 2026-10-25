@@ -66,6 +66,9 @@ describe("MCP distribution metadata", () => {
     expect(agentInstall).toContain("https://eu.bisibility.com/api/v1");
     expect(agentInstall).toContain("BISIBILITY_API_KEY");
     expect(agentInstall).toContain("list_projects");
+    expect(agentInstall).toContain("BISIBILITY_MCP_TOOLSETS=page-indexing");
+    expect(readme).toContain("`page-indexing`");
+    expect(readme).toContain("docs/PAGE_INDEXING.md");
   });
 
   it("publishes Glama ownership metadata for the organization repository", () => {
