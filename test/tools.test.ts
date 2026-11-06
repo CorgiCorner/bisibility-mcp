@@ -205,6 +205,7 @@ const expectedToolNames = [
   "list_page_indexing_urls",
   "get_page_indexing_settings",
   "update_page_indexing_settings",
+  "get_search_performance_totals",
 ];
 
 function createClientMock(): Record<keyof BisibilityToolClient, ReturnType<typeof vi.fn>> {
@@ -502,7 +503,7 @@ describe("registerBisibilityTools", () => {
   it("uses the same unprefixed snake_case names as the built-in HTTP server", () => {
     const { tools } = createToolHarness();
 
-    expect([...tools]).toHaveLength(147);
+    expect([...tools]).toHaveLength(148);
     expect([...tools.keys()].every((name) => /^[a-z][a-z0-9_]*$/.test(name))).toBe(true);
     expect([...tools.keys()].some((name) => name.startsWith("bisibility_"))).toBe(false);
   });
@@ -579,7 +580,7 @@ describe("registerBisibilityTools", () => {
       "resend_",
     ];
 
-    expect(tools.size).toBe(68);
+    expect(tools.size).toBe(69);
     expect(tools.has("estimate_backlinks_cost")).toBe(true);
     expect(tools.has("estimate_domain_overview_cost")).toBe(true);
     expect(tools.has("estimate_keyword_research_cost")).toBe(true);

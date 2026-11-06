@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.20.0 - 2026-11-06
+
+- Add read-only Search Console totals with optional previous-period comparison, actual data dates and freshness evidence.
+
+- Clarify that Page indexing `available_quota` mode is available on Cloud and self-host.
+
 ## 0.19.0 - 2026-10-25
 
 - **Breaking:** Rename AI Tracking tools to Prompt Tracker and AI Visibility to Brand Visibility. Move prompt suggestion tools to Prompt Research.

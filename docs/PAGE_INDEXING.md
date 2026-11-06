@@ -47,6 +47,6 @@ to 100 recent changes per URL and its own completeness flag. `changed_since` acc
 date-time and includes URLs with a stored tracked change at or after that timestamp, before pagination.
 
 Settings return `available_modes`. `off` disables background inspection, `fixed` uses
-`inspection_daily_limit` (an integer from 0 to 2000), and `available_quota` is self-host only,
-running until a daily 429 within its time budget. The daily reset is Pacific midnight.
+`inspection_daily_limit` (an integer from 0 to 2000), and `available_quota` runs until a daily 429
+within its time budget. All modes are available on Cloud and self-host. The daily reset is Pacific midnight.
 Reuse an update's `idempotency_key` on retries. Read-only mode hides settings updates.

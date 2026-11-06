@@ -58,6 +58,7 @@ import { registerPageIndexingTools } from "./page-indexing-tools.js";
 import { registerPromptTrackerTools } from "./prompt-tracker-tools.js";
 import { registerRankCheckRunTools } from "./rank-check-run-tools.js";
 import { registerSearchIndexTools } from "./search-index-tools.js";
+import { registerSearchPerformanceTotalsTool } from "./search-performance-totals-tools.js";
 
 import { BISIBILITY_MCP_TOOLSETS, type BisibilityMcpToolset } from "./config.js";
 import {
@@ -1075,6 +1076,7 @@ export function registerTool<TSchema extends ToolSchema>(
     destructive?: boolean;
     group: BisibilityMcpToolset;
     inputSchema: TSchema;
+    outputSchema?: z.ZodObject<z.ZodRawShape>;
     publishClosedSchema?: boolean;
     title: string;
   },
@@ -1100,6 +1102,7 @@ export function registerTool<TSchema extends ToolSchema>(
       },
       description: config.description,
       inputSchema: config.publishClosedSchema ? config.inputSchema : config.inputSchema.shape,
+      ...(config.outputSchema ? { outputSchema: config.outputSchema } : {}),
       title: config.title,
     },
     toolHandler(config.inputSchema, execute),
@@ -1107,6 +1110,7 @@ export function registerTool<TSchema extends ToolSchema>(
 }
 
 const OPEN_WORLD_TOOL_NAMES = new Set([
+  "get_search_performance_totals",
   "list_search_index_sitemaps",
   "get_search_index_sitemap",
   "inspect_search_index_urls",
@@ -3044,6 +3048,7 @@ export function registerBisibilityTools(
   registerPromptTrackerTools(registration, client);
   registerSearchIndexTools(registration, client);
   registerPageIndexingTools(registration, client);
+  registerSearchPerformanceTotalsTool(registration, client);
 
   return sessionProfile(registered, readOnlyRegistered, registration.options);
 }

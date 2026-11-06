@@ -79,7 +79,7 @@ export function registerPageIndexingTools(
       publishClosedSchema: true,
       title: "Update Page indexing settings",
       description:
-        "Update Page indexing background inspection settings. off disables background inspection; fixed uses a project daily limit of 0-2000; available_quota is self-host only and runs until a daily 429 within the run time budget. Manual and background calls share the property counter, reset at Pacific midnight. Stored results are Google's indexed state, not a live test, and may be partial. This operation never calls Google.",
+        "Update Page indexing background inspection settings. off disables background inspection; fixed uses a project daily limit of 0-2000; available_quota runs until a daily 429 within the run time budget on Cloud and self-host. Manual and background calls share the property counter, reset at Pacific midnight. Stored results are Google's indexed state, not a live test, and may be partial. This operation never calls Google.",
       inputSchema: schemas.update_page_indexing_settings,
     },
     ({ project_id, idempotency_key, ...input }) =>

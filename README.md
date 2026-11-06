@@ -264,6 +264,7 @@ The hosted endpoint has its own inventory.
 - `list_signals`
 - `list_traffic_snapshots`
 - `list_search_performance_query_stats`
+- `get_search_performance_totals`
 - `sync_project_traffic`
 - `list_api_keys`
 - `create_api_key`
@@ -514,6 +515,21 @@ Use `preview_project_defaults` to read the current draft and impact; it performs
 
 The SDK requires the server capability `features.reviewed_project_defaults: "v1"` before sending either preview or reviewed-update PATCH. It refuses older servers rather than risking a write disguised as preview. This marker does not grant settings permission.
 
+## Search performance totals
+
+MCP v0.20.0 adds the read-only `get_search_performance_totals` tool in the `analytics` toolset. It reads
+complete web search totals across all queries, pages, countries and devices for
+inclusive Pacific `start_date` and `end_date` values (at most 366 days). It requires
+`project_id` and an existing Search Console connection. Set the string
+`compare_previous` to `"true"` to include the preceding equal-length period.
+
+The response preserves clicks, impressions, CTR, impression-weighted position,
+actual data dates, source and freshness for each period. Complete finalized
+aggregate coverage serves stored data; otherwise one bounded live date series
+supplies both periods. Null `finalized_through` means unknown finality. Empty
+covered periods return zero metrics and null data dates. Reads never shift the
+requested dates or start an import. Hosted API support is required.
+
 ## Page indexing
 
 See the [Page indexing tool reference](docs/PAGE_INDEXING.md).
@@ -535,4 +551,4 @@ change at or after the timestamp, before pagination.
 Check completeness and freshness before interpreting totals. `update_page_indexing_settings`
 changes the background budget mode or fixed daily limit and accepts an optional `idempotency_key` (1-200 characters).
 Manual and background inspections share an estimated property counter with a Pacific midnight reset.
-Deployment-supported modes are returned in settings; `available_quota` is self-host only.
+Available modes are returned in settings; all modes, including `available_quota`, are available on Cloud and self-host.

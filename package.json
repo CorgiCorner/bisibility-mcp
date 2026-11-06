@@ -1,6 +1,6 @@
 {
   "name": "@bisibility/mcp",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "mcpName": "com.bisibility/mcp",
   "description": "MCP server for the bisibility SEO API: research, backlinks, rankings, analytics, and automation.",
   "type": "module",

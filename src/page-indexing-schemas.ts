@@ -72,7 +72,7 @@ export const pageIndexingSchemas = {
       budget_mode: z
         .enum(["off", "fixed", "available_quota"])
         .optional()
-        .describe("Background budget mode. available_quota is self-host only."),
+        .describe("Background budget mode. All modes are available on Cloud and self-host."),
       inspection_daily_limit: z
         .number()
         .int()

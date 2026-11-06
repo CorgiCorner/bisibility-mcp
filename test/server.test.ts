@@ -87,7 +87,7 @@ describe("createBisibilityMcpServer", () => {
         "notifications, page-indexing, project-context, projects, prompt-explorer, prompt-research, " +
         "prompt-tracker, providers, rank-history, " +
         "saved-keywords, saved-views, signals, site-audits, sitemaps, system, team, tokens, " +
-        "webhooks], tools: 147.",
+        "webhooks], tools: 148.",
     );
     expect(serverInstructions(server)).not.toContain("write tools are hidden");
   });
