@@ -35,6 +35,7 @@ export const BISIBILITY_MCP_TOOLSETS = [
   "rank-history",
   "saved-keywords",
   "saved-views",
+  "schedules",
   "signals",
   "site-audits",
   "sitemaps",

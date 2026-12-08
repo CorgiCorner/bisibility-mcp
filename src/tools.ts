@@ -4,9 +4,11 @@ import type {
   AnalyzeDomainOverviewOptions,
   BisibilityClient,
   ConnectProviderInput,
+  CostEstimate,
   CreateAlertRuleInput,
   CreateApiKeyInput,
   CreateKeywordInput,
+  CreateKeywordsInput,
   CreateMyTokenInput,
   CreateProjectInput,
   CreateSavedKeywordInput,
@@ -15,6 +17,7 @@ import type {
   CreateSignalInput,
   CreateTeamInviteInput,
   CreateWebhookInput,
+  DataResponse,
   EstimateDomainOverviewOptions,
   ExportRankHistoryJsonOptions,
   ExportRankHistoryReportJsonOptions,
@@ -51,12 +54,14 @@ import type {
   UpdateTeamMemberRoleInput,
   UpdateWebhookInput,
 } from "@bisibility/sdk";
+import { costEstimateMaxReads, costEstimateMonthlyRangeUsd } from "@bisibility/sdk";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type * as z from "zod/v4";
 import { registerLocalMonitorTools } from "./local-monitor-tools.js";
 import { registerPageIndexingTools } from "./page-indexing-tools.js";
 import { registerPromptTrackerTools } from "./prompt-tracker-tools.js";
 import { registerRankCheckRunTools } from "./rank-check-run-tools.js";
+import { registerScheduleTools } from "./schedule-tools.js";
 import { registerSearchIndexTools } from "./search-index-tools.js";
 import { registerSearchPerformanceTotalsTool } from "./search-performance-totals-tools.js";
 
@@ -219,6 +224,8 @@ export type BisibilityToolClient = Pick<
   | "getSiteAudit"
   | "addCompetitor"
   | "addKeywords"
+  | "keywords"
+  | "schedules"
   | "analyzeBacklinks"
   | "analyzeDomainOverview"
   | "bulkUpdateKeywords"
@@ -358,13 +365,13 @@ type ToolExecutor<TSchema extends ToolSchema> = (
   input: ParsedToolInput<TSchema>,
 ) => Promise<unknown>;
 
-function requestOptions(input: {
+export function requestOptions(input: {
   idempotency_key?: string | undefined;
 }): RequestOptions | undefined {
   return input.idempotency_key ? { idempotencyKey: input.idempotency_key } : undefined;
 }
 
-function implicitRequestOptions(input: {
+export function implicitRequestOptions(input: {
   idempotency_key?: string | undefined;
   project_id?: string | undefined;
 }): RequestOptions | undefined {
@@ -373,7 +380,7 @@ function implicitRequestOptions(input: {
   return { ...options, headers: { "X-Bisibility-Project": input.project_id } };
 }
 
-function omitUndefined<T extends Record<string, unknown>>(
+export function omitUndefined<T extends Record<string, unknown>>(
   value: T,
 ): { [K in keyof T]?: Exclude<T[K], undefined> } {
   return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as {
@@ -674,6 +681,28 @@ function costEstimateOptions(
   }) as GetCostEstimateOptions;
 }
 
+// Rounds away floating-point noise from multiplying a fractional dollar figure by the read count.
+function roundUsd(value: number) {
+  return Number(value.toPrecision(12));
+}
+
+/**
+ * A check that may be read twice prices one read in `monthly_cost_usd`. Next to the unchanged
+ * response, add the reads per check and the monthly range so an agent quotes a from/maximum price
+ * instead of the one-read figure alone. Single-read estimates are returned as they are.
+ */
+function withMaxReadRange(result: DataResponse<CostEstimate>) {
+  const maxReads = costEstimateMaxReads(result.data);
+  if (maxReads <= 1) return result;
+  const range = costEstimateMonthlyRangeUsd(result.data);
+  return {
+    ...result,
+    max_reads_per_check: maxReads,
+    monthly_cost_range_usd:
+      range === null ? null : { from: roundUsd(range.from), max: roundUsd(range.max) },
+  };
+}
+
 function listRankChecksOptions(
   input: ParsedToolInput<typeof getRankHistoryInputSchema>,
 ): ListRankChecksOptions {
@@ -721,7 +750,9 @@ function schedulePayload(
   }) as KeywordScheduleInput;
 }
 
-function keywordDefaults(input: ParsedToolInput<typeof addKeywordsInputSchema>) {
+type KeywordCreationFields = Omit<ParsedToolInput<typeof addKeywordsInputSchema>, "project_id">;
+
+function keywordDefaults(input: KeywordCreationFields) {
   return omitUndefined({
     city: input.city,
     country: input.country,
@@ -762,11 +793,19 @@ function keywordItemPayload(
   };
 }
 
-function createKeywordPayload(input: ParsedToolInput<typeof addKeywordsInputSchema>) {
+export function createKeywordPayload(input: KeywordCreationFields): CreateKeywordsInput {
   const defaults = keywordDefaults(input);
+  const keywords = input.keywords.map((keyword) => keywordItemPayload(keyword, defaults));
+  if (
+    input.schedule_id !== undefined &&
+    keywords.some((keyword) => keyword.schedule !== undefined)
+  ) {
+    throw new Error("Schedule ID and legacy keyword cadence are mutually exclusive.");
+  }
 
   return {
-    keywords: input.keywords.map((keyword) => keywordItemPayload(keyword, defaults)),
+    keywords,
+    ...omitUndefined({ schedule_id: input.schedule_id, review: input.review }),
   };
 }
 
@@ -814,8 +853,27 @@ function projectDefaultsPayload(
   }) as ReviewedProjectDefaultsPatch;
 }
 
-function sitemapMonitorId(input: ParsedToolInput<typeof updateSitemapMonitorInputSchema>) {
-  return input.monitor_id ?? input.project_id;
+async function setSitemapMonitorState(
+  client: BisibilityToolClient,
+  input: ParsedToolInput<typeof updateSitemapMonitorInputSchema>,
+  state: "active" | "paused",
+) {
+  const { project_id, monitor_id, review } = input;
+  if (monitor_id !== undefined && monitor_id !== project_id) {
+    throw new Error("Sitemap monitor not found in this project.");
+  }
+  const { data: schedules } = await client.schedules.list(project_id, { kind: "sitemap_fetch" });
+  const schedule = schedules.find((row) => row.kind === "sitemap_fetch");
+  if (!schedule) throw new Error("Sitemap schedule not found in this project.");
+  await client.schedules.update(
+    project_id,
+    schedule.id,
+    { state, ...omitUndefined({ review }) },
+    requestOptions(input),
+  );
+  // Keep the legacy monitor response, including its latest snapshot.
+  const { data: monitors } = await client.listSitemapMonitors(project_id);
+  return monitors.find((monitor) => monitor.id === project_id) ?? null;
 }
 
 function runRankCheckInput(
@@ -1074,6 +1132,7 @@ export function registerTool<TSchema extends ToolSchema>(
     always?: boolean;
     description: string;
     destructive?: boolean;
+    replacement?: string;
     group: BisibilityMcpToolset;
     inputSchema: TSchema;
     outputSchema?: z.ZodObject<z.ZodRawShape>;
@@ -1103,6 +1162,9 @@ export function registerTool<TSchema extends ToolSchema>(
       description: config.description,
       inputSchema: config.publishClosedSchema ? config.inputSchema : config.inputSchema.shape,
       ...(config.outputSchema ? { outputSchema: config.outputSchema } : {}),
+      ...(config.replacement
+        ? { _meta: { deprecated: true, replacement: config.replacement } }
+        : {}),
       title: config.title,
     },
     toolHandler(config.inputSchema, execute),
@@ -1248,11 +1310,15 @@ export function registerBisibilityTools(
         "Frequency supports daily, weekly, monthly, manual, paused, and custom_cron with cron_expression. " +
         "Missing or invalid custom cron leaves monthly quantities and costs unknown. " +
         "Pick a provider (default dataforseo) and optionally an option or plan key; " +
-        "see get_provider_rates. Anonymous endpoint.",
+        "see get_provider_rates. Anonymous endpoint. " +
+        "Monthly costs price one read per check. A DataForSEO check that finds an altered Google page " +
+        "may be read once more (selected_option.max_reads); then the result also carries " +
+        "max_reads_per_check and monthly_cost_range_usd {from, max}, and the price should be quoted " +
+        "as from/maximum.",
       inputSchema: getCostEstimateInputSchema,
       title: "Get cost estimate",
     },
-    async (input) => client.getCostEstimate(costEstimateOptions(input)),
+    async (input) => withMaxReadRange(await client.getCostEstimate(costEstimateOptions(input))),
   );
 
   registerTool(
@@ -1433,6 +1499,8 @@ export function registerBisibilityTools(
         requestOptions(input),
       ),
   );
+
+  registerScheduleTools(registration, client);
 
   registerTool(
     registration,
@@ -1710,12 +1778,13 @@ export function registerBisibilityTools(
       description:
         "Add one or more keywords to a project, optionally with tags, target URL, and schedule. " +
         "Use search_locations and pass its location_key verbatim; an @language qualifier selects " +
-        "a non-default language for that location.",
+        "a non-default language for that location. To enroll new or restored keywords in an existing " +
+        "rank schedule, pass schedule_id and preview the same operation if review is required.",
       inputSchema: addKeywordsInputSchema,
       title: "Add keywords",
     },
     async (input) =>
-      client.addKeywords(input.project_id, createKeywordPayload(input), requestOptions(input)),
+      client.keywords.add(input.project_id, createKeywordPayload(input), requestOptions(input)),
   );
 
   registerTool(
@@ -1908,17 +1977,12 @@ export function registerBisibilityTools(
       access: "write",
       group: "sitemaps",
       description:
-        "Enable the project sitemap monitor. The next scheduled worker sync fetches the sitemap; enabling does not fetch immediately.",
+        "Deprecated. Use update_schedule for unified schedules. Enable the project sitemap monitor. The next scheduled worker sync fetches the sitemap; enabling does not fetch immediately.",
       inputSchema: updateSitemapMonitorInputSchema,
+      replacement: "update_schedule",
       title: "Enable sitemap monitor",
     },
-    async (input) =>
-      client.updateSitemapMonitor(
-        input.project_id,
-        sitemapMonitorId(input),
-        { enabled: true },
-        requestOptions(input),
-      ),
+    async (input) => setSitemapMonitorState(client, input, "active"),
   );
 
   registerTool(
@@ -1927,17 +1991,13 @@ export function registerBisibilityTools(
     {
       access: "write",
       group: "sitemaps",
-      description: "Disable the project sitemap monitor while retaining its existing snapshots.",
+      description:
+        "Deprecated. Use update_schedule for unified schedules. Disable the project sitemap monitor while retaining its existing snapshots.",
       inputSchema: updateSitemapMonitorInputSchema,
+      replacement: "update_schedule",
       title: "Disable sitemap monitor",
     },
-    async (input) =>
-      client.updateSitemapMonitor(
-        input.project_id,
-        sitemapMonitorId(input),
-        { enabled: false },
-        requestOptions(input),
-      ),
+    async (input) => setSitemapMonitorState(client, input, "paused"),
   );
 
   registerTool(

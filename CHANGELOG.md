@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-08
+
+- Update the locked `cross-spawn`, `hono`, `@hono/node-server` and `fast-uri` versions, which the MCPB bundle ships, to releases with security fixes.
+
+- `get_cost_estimate` adds `max_reads_per_check` and `monthly_cost_range_usd` (`from`, `max`) when a rank check may be read twice to recover an altered Google page, and its description asks agents to quote a from/maximum price. Single-read estimates are unchanged.
+
+- Add unified schedule tools for browsing, spend preview, reviewed changes, and keyword assignment. Deprecate the Prompt Tracker and sitemap schedule aliases.
+
+- Use `@bisibility/sdk` 0.25.0, accept the AI Overview shown filter in saved views, and document the PageSpeed provider.
+
 ## 0.20.0 - 2026-11-06
 
 - Add read-only Search Console totals with optional previous-period comparison, actual data dates and freshness evidence.

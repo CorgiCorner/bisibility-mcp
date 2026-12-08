@@ -74,6 +74,12 @@ const expectedToolNames = [
   "get_project_defaults",
   "preview_project_defaults",
   "update_project_defaults",
+  "list_schedules",
+  "get_schedule",
+  "preview_schedule_change",
+  "create_schedule",
+  "update_schedule",
+  "set_keyword_schedule",
   "list_keywords",
   "list_ranked_keyword_suggestions",
   "research_keywords",
@@ -208,7 +214,8 @@ const expectedToolNames = [
   "get_search_performance_totals",
 ];
 
-function createClientMock(): Record<keyof BisibilityToolClient, ReturnType<typeof vi.fn>> {
+function createClientMock() {
+  const addKeywords = vi.fn();
   return {
     getPageIndexingReport: vi.fn(),
     listPageIndexingUrls: vi.fn(),
@@ -257,7 +264,9 @@ function createClientMock(): Record<keyof BisibilityToolClient, ReturnType<typeo
     listSiteAudits: vi.fn(),
     getSiteAudit: vi.fn(),
     addCompetitor: vi.fn(),
-    addKeywords: vi.fn(),
+    addKeywords,
+    keywords: { add: addKeywords, setSchedule: vi.fn() },
+    schedules: { list: vi.fn(), get: vi.fn(), preview: vi.fn(), create: vi.fn(), update: vi.fn() },
     analyzeBacklinks: vi.fn(),
     analyzeDomainOverview: vi.fn(),
     bulkUpdateKeywords: vi.fn(),
@@ -503,7 +512,7 @@ describe("registerBisibilityTools", () => {
   it("uses the same unprefixed snake_case names as the built-in HTTP server", () => {
     const { tools } = createToolHarness();
 
-    expect([...tools]).toHaveLength(148);
+    expect([...tools]).toHaveLength(154);
     expect([...tools.keys()].every((name) => /^[a-z][a-z0-9_]*$/.test(name))).toBe(true);
     expect([...tools.keys()].some((name) => name.startsWith("bisibility_"))).toBe(false);
   });
@@ -580,7 +589,7 @@ describe("registerBisibilityTools", () => {
       "resend_",
     ];
 
-    expect(tools.size).toBe(69);
+    expect(tools.size).toBe(72);
     expect(tools.has("estimate_backlinks_cost")).toBe(true);
     expect(tools.has("estimate_domain_overview_cost")).toBe(true);
     expect(tools.has("estimate_keyword_research_cost")).toBe(true);
@@ -2121,39 +2130,45 @@ describe("registerBisibilityTools", () => {
       sitemap_url: "https://example.com/sitemap.xml",
       status: "active",
     };
-    client.listSitemapMonitors.mockResolvedValueOnce(listResponse([monitor], null));
-    client.updateSitemapMonitor.mockResolvedValueOnce(monitor);
-    client.updateSitemapMonitor.mockResolvedValueOnce({
-      ...monitor,
-      enabled: false,
-      status: "disabled",
-    });
+    const scheduleId = "dsy_abcdefghijklmnopqrstuvwx";
+    const disabledMonitor = { ...monitor, enabled: false, status: "disabled" };
+    client.listSitemapMonitors
+      .mockResolvedValueOnce(listResponse([monitor]))
+      .mockResolvedValueOnce(listResponse([monitor]))
+      .mockResolvedValueOnce(listResponse([disabledMonitor]));
+    client.schedules.list.mockResolvedValue(
+      listResponse([{ id: scheduleId, kind: "sitemap_fetch" }]),
+    );
 
     await callTool("list_sitemap_monitors", { project_id: publicId("prj") });
-    await callTool("enable_sitemap_monitor", {
+    const enabled = await callTool("enable_sitemap_monitor", {
       idempotency_key: "idem_enable",
       monitor_id: publicId("prj"),
       project_id: publicId("prj"),
     });
-    await callTool("disable_sitemap_monitor", {
-      project_id: publicId("prj"),
-    });
+    const disabled = await callTool("disable_sitemap_monitor", { project_id: publicId("prj") });
 
+    expect(parsedContent(enabled)).toEqual(monitor);
+    expect(parsedContent(disabled)).toEqual(disabledMonitor);
+    expect(client.listSitemapMonitors).toHaveBeenCalledTimes(3);
     expect(client.listSitemapMonitors).toHaveBeenCalledWith(publicId("prj"));
-    expect(client.updateSitemapMonitor).toHaveBeenNthCalledWith(
+    expect(client.schedules.list).toHaveBeenCalledTimes(2);
+    expect(client.schedules.list).toHaveBeenCalledWith(publicId("prj"), { kind: "sitemap_fetch" });
+    expect(client.schedules.update).toHaveBeenNthCalledWith(
       1,
       publicId("prj"),
-      publicId("prj"),
-      { enabled: true },
+      scheduleId,
+      { state: "active" },
       { idempotencyKey: "idem_enable" },
     );
-    expect(client.updateSitemapMonitor).toHaveBeenNthCalledWith(
+    expect(client.schedules.update).toHaveBeenNthCalledWith(
       2,
       publicId("prj"),
-      publicId("prj"),
-      { enabled: false },
+      scheduleId,
+      { state: "paused" },
       undefined,
     );
+    expect(client.updateSitemapMonitor).not.toHaveBeenCalled();
 
     for (const name of ["enable_sitemap_monitor", "disable_sitemap_monitor"]) {
       const schema = advertisedJsonSchema(configs.get(name)?.inputSchema as object);
@@ -3100,23 +3115,26 @@ describe("registerBisibilityTools", () => {
     );
   });
 
-  it("forwards newly registered provider ids for server-side validation", async () => {
-    const { callTool, client } = createToolHarness();
-    client.connectProvider.mockResolvedValueOnce(providerConnection());
+  it.each(["pagespeed", "future_provider"])(
+    "forwards provider %s for server-side validation",
+    async (providerId) => {
+      const { callTool, client } = createToolHarness();
+      client.connectProvider.mockResolvedValueOnce(providerConnection());
 
-    const result = await callTool("connect_provider", {
-      project_id: publicId("prj"),
-      provider_id: "future_provider",
-    });
+      const result = await callTool("connect_provider", {
+        project_id: publicId("prj"),
+        provider_id: providerId,
+      });
 
-    expect(result.isError).toBeUndefined();
-    expect(client.connectProvider).toHaveBeenCalledWith(
-      publicId("prj"),
-      "future_provider",
-      undefined,
-      undefined,
-    );
-  });
+      expect(result.isError).toBeUndefined();
+      expect(client.connectProvider).toHaveBeenCalledWith(
+        publicId("prj"),
+        providerId,
+        undefined,
+        undefined,
+      );
+    },
+  );
 
   it("lists, creates, and deletes saved keywords", async () => {
     const { callTool, client } = createToolHarness();
@@ -3251,6 +3269,29 @@ describe("registerBisibilityTools", () => {
     expect(client.createSavedView).toHaveBeenCalledWith(
       publicId("prj"),
       { config, name: "France AI" },
+      undefined,
+    );
+  });
+
+  it.each([true, false])("forwards the AI Overview shown filter set to %s", async (shown) => {
+    const { callTool, client } = createToolHarness();
+    const config = {
+      ...savedViewConfig,
+      filters: { ...savedViewConfig.filters, ai_overview_shown: shown },
+    };
+    client.createSavedView.mockResolvedValueOnce(savedView({ config }));
+
+    const result = await callTool("create_saved_view", {
+      config,
+      name: "AI Overviews",
+      project_id: publicId("prj"),
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(result.structuredContent).toMatchObject({ config });
+    expect(client.createSavedView).toHaveBeenCalledWith(
+      publicId("prj"),
+      { config, name: "AI Overviews" },
       undefined,
     );
   });

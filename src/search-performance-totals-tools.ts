@@ -195,9 +195,10 @@ const inputSchema = z
   .meta({ $schema: undefined });
 
 async function readTotals(client: BisibilityToolClient, input: z.output<typeof inputSchema>) {
-  // SDK 0.22 has no public totals method yet. Keep this compatibility bridge
-  // local and use its existing transport for credentials, version preflight,
-  // headers, retries, timeouts and API error shaping. Never copy credentials.
+  // The SDK totals method validates response shapes, but does not enforce numeric
+  // bounds or expose success status for local validation errors. Keep using its
+  // transport so stricter MCP validation preserves the actual status and omits
+  // invalid response bodies without copying credentials or HTTP behavior.
   const request: unknown = Reflect.get(client, "requestOrUndefined");
   const buildUrl: unknown = Reflect.get(client, "buildUrl");
   if (typeof request !== "function" || typeof buildUrl !== "function") {
@@ -206,9 +207,8 @@ async function readTotals(client: BisibilityToolClient, input: z.output<typeof i
   const { project_id, ...query } = input;
   const path = `/projects/${project_id}/analytics/totals`;
   const statusRef = { status: 0 };
-  // The published SDK's JSON success registry predates this endpoint. Read text
-  // through the same transport, then validate against the totals schema here.
-  // This SDK transport entry point exposes the real response status as well.
+  // Read text through the SDK transport, then validate all totals constraints.
+  // This transport entry point exposes the actual HTTP status as well.
   const text: string = await request.call(
     client,
     "GET",

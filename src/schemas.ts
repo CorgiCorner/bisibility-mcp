@@ -1,6 +1,7 @@
 import * as z from "zod/v4";
 import { defaultsReviewInputSchema } from "./defaults-review-schema.js";
 import { rankHistoryExportSchema } from "./rank-history-export-schema.js";
+import { scheduleReviewInput } from "./schedule-review-schema.js";
 
 export const publicIdPrefixes = [
   "agr",
@@ -21,6 +22,7 @@ export const publicIdPrefixes = [
   "lmr",
   "lmt",
   "rcr",
+  "sch",
   "ntf",
   "pat",
   "prj",
@@ -184,7 +186,7 @@ export const providerIdInput = z
   .trim()
   .min(1)
   .max(80)
-  .describe("Provider id. Known values: dataforseo, serpapi, ga4, gsc, plausible.");
+  .describe("Provider id. Known values: dataforseo, serpapi, ga4, gsc, pagespeed, plausible.");
 export const signalSourceInput = z
   .enum([
     "api",
@@ -1002,6 +1004,7 @@ export const updateSitemapMonitorInputSchema = z
           "project_id.",
       ),
     project_id: projectIdInput,
+    review: scheduleReviewInput,
   })
   .strict();
 
@@ -1047,6 +1050,8 @@ export const addKeywordsInputSchema = z
     schedule: keywordScheduleInput.optional(),
     tags: z.array(tagInput).max(12).optional(),
     target_url: targetUrlInput,
+    schedule_id: publicIdInput("sch").describe("Public rank schedule ID.").optional(),
+    review: scheduleReviewInput,
   })
   .strict();
 
@@ -1566,6 +1571,10 @@ export const setPrimaryProviderInputSchema = z
 
 export const savedViewFiltersInputSchema = z
   .object({
+    ai_overview_shown: z
+      .boolean()
+      .optional()
+      .describe("Include only keywords whose latest result shows an AI Overview when true."),
     change: savedViewChangeFilterInput.default("any"),
     contains: z.string().trim().max(80).default(""),
     intents: z.array(z.string().trim().min(1).max(80)).max(20).default([]),

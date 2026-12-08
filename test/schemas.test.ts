@@ -4,7 +4,7 @@ import {
   analyzeBrandVisibilityInputSchema,
   compareAiPromptsInputSchema,
 } from "../src/research-workspace-schemas.js";
-import { publicId } from "./fixtures.js";
+import { publicId, savedViewConfig } from "./fixtures.js";
 
 import {
   analyzeBacklinksInputSchema,
@@ -169,6 +169,8 @@ describe("tool input schemas", () => {
   });
 
   it("accepts provider ids for server-side validation", () => {
+    expect(providerIdInput.parse("pagespeed")).toBe("pagespeed");
+    expect(providerIdInput.description).toContain("pagespeed");
     expect(providerIdInput.parse("future-provider")).toBe("future-provider");
     expect(
       runRankCheckInputSchema.parse({
@@ -177,6 +179,34 @@ describe("tool input schemas", () => {
       }),
     ).toMatchObject({ provider_id: "future-serp-provider" });
     expect(() => providerIdInput.parse("")).toThrow();
+  });
+
+  it.each([true, false])("accepts the AI Overview shown filter set to %s", (shown) => {
+    const config = {
+      ...savedViewConfig,
+      filters: { ...savedViewConfig.filters, ai_overview_shown: shown },
+    };
+    expect(
+      createSavedViewInputSchema.parse({
+        config,
+        name: "AI Overviews",
+        project_id: publicId("prj"),
+      }).config,
+    ).toEqual(config);
+  });
+
+  it("keeps the AI Overview filter optional and rejects non-boolean values", () => {
+    const input = { config: savedViewConfig, name: "Keywords", project_id: publicId("prj") };
+    expect(createSavedViewInputSchema.parse(input).config).toEqual(savedViewConfig);
+    expect(
+      createSavedViewInputSchema.safeParse({
+        ...input,
+        config: {
+          ...savedViewConfig,
+          filters: { ...savedViewConfig.filters, ai_overview_shown: "true" },
+        },
+      }).success,
+    ).toBe(false);
   });
 
   it("requires the saved-view surface to match its config", () => {

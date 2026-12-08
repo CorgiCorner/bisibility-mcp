@@ -174,8 +174,9 @@ export function registerPromptTrackerCatalogTools(
     {
       access: "read",
       group: "prompt-tracker",
+      replacement: "list_schedules",
       description:
-        "Read project-scoped Prompt Tracker evidence with original provenance, partial states, and cost uncertainty.",
+        "Deprecated. Use list_schedules for unified schedules. Read project-scoped Prompt Tracker evidence with original provenance, partial states, and cost uncertainty.",
       destructive: false,
       inputSchema: promptTrackerSchemas.listPromptTrackerSchedules,
       publishClosedSchema: true,
@@ -195,8 +196,9 @@ export function registerPromptTrackerCatalogTools(
     {
       access: "write",
       group: "prompt-tracker",
+      replacement: "create_schedule",
       description:
-        "Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
+        "Deprecated. Use create_schedule for unified schedules. Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
       destructive: false,
       inputSchema: promptTrackerSchemas.createPromptTrackerSchedule,
       publishClosedSchema: true,
@@ -216,8 +218,9 @@ export function registerPromptTrackerCatalogTools(
     {
       access: "write",
       group: "prompt-tracker",
+      replacement: "update_schedule",
       description:
-        "Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
+        "Deprecated. Use update_schedule for unified schedules. Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
       destructive: false,
       inputSchema: promptTrackerSchemas.updatePromptTrackerSchedule,
       publishClosedSchema: true,
@@ -238,8 +241,9 @@ export function registerPromptTrackerCatalogTools(
     {
       access: "write",
       group: "prompt-tracker",
+      replacement: "update_schedule",
       description:
-        "Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
+        "Deprecated. Use update_schedule for unified schedules. Manage project-scoped Prompt Tracker. Preserve immutable revisions, explicit budget consent, and stable retry keys. This does not start an automatic paid baseline.",
       destructive: true,
       inputSchema: promptTrackerSchemas.archivePromptTrackerSchedule,
       publishClosedSchema: true,

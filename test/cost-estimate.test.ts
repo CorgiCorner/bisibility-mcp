@@ -1,4 +1,9 @@
-import { BisibilityClient, type PlanCostEstimate } from "@bisibility/sdk";
+import {
+  BisibilityClient,
+  type CostEstimate,
+  type FlatCostEstimate,
+  type PlanCostEstimate,
+} from "@bisibility/sdk";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { describe, expect, it, vi } from "vitest";
 import { getCostEstimateInputSchema } from "../src/schemas.js";
@@ -23,7 +28,7 @@ const baseEstimate: PlanCostEstimate = {
   runs_per_month: null,
 };
 
-function harness(data: PlanCostEstimate = baseEstimate) {
+function harness(data: CostEstimate = baseEstimate) {
   const requests: URL[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     const url = new URL(String(input));
@@ -119,5 +124,84 @@ describe("cost estimate transport", () => {
     expect(
       getCostEstimateInputSchema.parse({ cron_expression: "  0 7 * * 1  ", keywords: 12 }),
     ).toMatchObject({ cron_expression: "0 7 * * 1" });
+  });
+});
+
+const twoReadEstimate: FlatCostEstimate = {
+  billing_units_per_check: 1,
+  checks_per_run: 1,
+  depth: 10,
+  effective_cost_per_check_cents: 0.12,
+  exceeds_largest_plan: false,
+  exceeds_selected_plan: false,
+  monthly_billing_units: 30,
+  monthly_checks: 30,
+  monthly_cost_cents: 3.5999999999999996,
+  monthly_cost_usd: 0.036,
+  pricing_model: "flat",
+  provider_id: "dataforseo",
+  rate_checked_at: "2026-09-25",
+  rate_source_url: "https://pricing.example.com/serp",
+  result_pages_per_run: 1,
+  runs_per_month: 30,
+  selected_option: {
+    additional_page_cost_cents: 0.06,
+    additional_page_cost_usd: 0.0006,
+    fixed_surcharge_cents: 0.06,
+    fixed_surcharge_usd: 0.0006,
+    key: "standard",
+    label: "Standard queue",
+    max_reads: 2,
+    max_top_100_check_cost_cents: 1.32,
+    max_top_100_check_cost_usd: 0.0132,
+    short_label: "Standard",
+    top_100_check_cost_cents: 0.66,
+    top_100_check_cost_usd: 0.0066,
+    turnaround: "~5 min",
+    unit_cost_cents: 0.06,
+    unit_cost_usd: 0.0006,
+  },
+};
+
+describe("cost estimates with a second read", () => {
+  it("adds the reads per check and a from/maximum monthly range", async () => {
+    const { call } = harness(twoReadEstimate);
+    expect((await call({ keywords: 1 })).structuredContent).toEqual({
+      data: twoReadEstimate,
+      max_reads_per_check: 2,
+      monthly_cost_range_usd: { from: 0.036, max: 0.072 },
+    });
+  });
+
+  it("keeps the range unknown when the cadence cannot be estimated", async () => {
+    const data = { ...twoReadEstimate, monthly_cost_cents: null, monthly_cost_usd: null };
+    const { call } = harness(data);
+    expect((await call({ frequency: "custom_cron", keywords: 1 })).structuredContent).toEqual({
+      data,
+      max_reads_per_check: 2,
+      monthly_cost_range_usd: null,
+    });
+  });
+
+  it("returns a single-read estimate unchanged, including one from an older server", async () => {
+    const {
+      fixed_surcharge_cents: _surchargeCents,
+      fixed_surcharge_usd: _surchargeUsd,
+      max_reads: _maxReads,
+      max_top_100_check_cost_cents: _maxCents,
+      max_top_100_check_cost_usd: _maxUsd,
+      ...legacyOption
+    } = twoReadEstimate.selected_option;
+    const legacy = { ...twoReadEstimate, selected_option: legacyOption };
+    expect((await harness(legacy).call({ keywords: 1 })).structuredContent).toEqual({
+      data: legacy,
+    });
+    const oneRead = {
+      ...twoReadEstimate,
+      selected_option: { ...twoReadEstimate.selected_option, max_reads: 1 },
+    };
+    expect((await harness(oneRead).call({ keywords: 1 })).structuredContent).toEqual({
+      data: oneRead,
+    });
   });
 });

@@ -14,8 +14,8 @@ describe("public distribution documentation", () => {
     // Each channel records the version that channel actually serves, checked against its public
     // API before the release. npm and the Official MCP Registry drift apart because registry
     // publication is a separate, manual submission.
-    const npmPublishedVersion = "`0.19.0`";
-    const registryPublishedVersion = "`0.17.1`";
+    const npmPublishedVersion = "`0.20.0`";
+    const registryPublishedVersion = "`0.20.0`";
     const targetVersion = `\`${packageManifest.version}\``;
 
     expect(distribution).toContain(

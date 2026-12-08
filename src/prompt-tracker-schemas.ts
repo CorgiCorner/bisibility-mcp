@@ -164,6 +164,8 @@ const scheduleFields = {
     .optional()
     .describe("Next planned UTC occurrence, when provided."),
 };
+
+export const trackingScheduleConfiguration = scheduleFields.configuration;
 const suggestion = z
   .strictObject({
     generation_reference: generationReference,

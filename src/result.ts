@@ -1,3 +1,7 @@
+import {
+  BisibilityScheduleConflictError,
+  BisibilityScheduleReviewRequiredError,
+} from "@bisibility/sdk";
 import type { ZodError } from "zod/v4";
 
 interface ErrorLike {
@@ -37,6 +41,21 @@ export function serializeToolError(error: unknown) {
     return {
       message: typeof error === "string" ? error : "Unknown error.",
       name: "Error",
+    };
+  }
+
+  if (
+    error instanceof BisibilityScheduleReviewRequiredError ||
+    error instanceof BisibilityScheduleConflictError
+  ) {
+    const { code, problem, status, name } = error;
+    return {
+      code,
+      details: problem.details,
+      message: problem.detail ?? error.message,
+      name,
+      problem,
+      status,
     };
   }
 

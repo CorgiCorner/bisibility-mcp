@@ -48,7 +48,7 @@ npm run build
 The SDK is consumed from the npm registry:
 
 ```json
-"@bisibility/sdk": "^0.22.0"
+"@bisibility/sdk": "^0.24.0"
 ```
 
 ### MCPB bundle
@@ -99,7 +99,7 @@ write tools are not registered and do not appear in `tools/list`.
 
 `BISIBILITY_MCP_TOOLSETS` is an optional comma-separated allowlist. Valid toolsets are `account`, `agent-reports`,
 `alerts`, `analytics`, `backlinks`, `brand-visibility`, `checks`, `competitors`, `domain-overview`, `keywords`,
-`notifications`, `page-indexing`, `project-context`, `projects`, `prompt-explorer`, `prompt-research`, `prompt-tracker`, `providers`, `rank-history`, `saved-keywords`, `saved-views`, `signals`, `site-audits`, `sitemaps`,
+`notifications`, `page-indexing`, `project-context`, `projects`, `prompt-explorer`, `prompt-research`, `prompt-tracker`, `providers`, `rank-history`, `saved-keywords`, `saved-views`, `schedules`, `signals`, `site-audits`, `sitemaps`,
 `system`, `team`, `tokens`, and `webhooks`. An unknown value prevents the server from starting.
 When the variable is unset, all toolsets are registered. The toolset filter and read-only mode
 compose. The allowlist is a scope control, not a way to improve tool selection.
@@ -191,6 +191,7 @@ settled total, cannot be extended with `load_more_backlink_rows`, and does not s
 | --- | --- |
 | Discovery | Health, capabilities, provider rates, and cost estimates |
 | Rank tracking | Projects, keywords, checks, rank history, and sitemaps |
+| Schedules | List, inspect, preview, create, update, and assign schedules |
 | Analytics | Traffic snapshots, query statistics, signals, backlinks, and Domain Overview |
 | Agent analysis | Project context, saved reports, Brand Visibility, synthetic prompt comparisons, and bounded site audits |
 | Collaboration | Alerts, team members, invitations, and notifications |
@@ -220,6 +221,12 @@ The hosted endpoint has its own inventory.
 - `get_project_defaults`
 - `preview_project_defaults`
 - `update_project_defaults`
+- `list_schedules`
+- `get_schedule`
+- `preview_schedule_change`
+- `create_schedule`
+- `update_schedule`
+- `set_keyword_schedule`
 - `list_keywords`
 - `list_ranked_keyword_suggestions`
 - `research_keywords`
@@ -362,6 +369,28 @@ generation requires a UUID. Other tools expose optional keys where supported by 
 
 The list above is asserted by a test (`test/tools.test.ts`), so it stays in sync with the
 registered tool surface.
+
+### Schedules
+
+| Tool | Use |
+| --- | --- |
+| `list_schedules` | Browse project schedules with kind, state and cursor filters. Omit `state` to list active and paused schedules. |
+| `get_schedule` | Read cadence, state and estimated monthly spend by public schedule ID. |
+| `preview_schedule_change` | Estimate spend and capacity for a proposed schedule write or scheduled keyword batch. |
+| `create_schedule` | Create a rank or AI schedule. |
+| `update_schedule` | Change cadence, settings or state. Data syncs support pause and resume. Local monitors support pause and archive using the current version. |
+| `set_keyword_schedule` | Assign keywords to a rank schedule or pass `null` for Manual. Inspect each returned keyword status. |
+| `add_keywords` | Pass `schedule_id` to enroll new or restored keywords in an existing rank schedule. |
+
+Use `preview_schedule_change` with the target tool name and its proposed arguments, omitting
+`project_id`, `review` and `idempotency_key` from the nested arguments. If `requires_review` is true,
+obtain approval before submitting the same change with `review` containing the returned
+`preview_token`, `expected_revision` and `window_start`. Keep the write body and idempotency key
+identical when retrying a lost response. A `schedule_review_stale` error requires a fresh preview.
+
+The Prompt Tracker schedule tools and sitemap enable/disable tools are deprecated. Use
+`list_schedules`, `create_schedule` or `update_schedule` for new workflows. Use the app to restore
+archived schedules and the local monitor API when you need an explicit monitor version guard.
 
 ## Security
 
